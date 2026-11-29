@@ -33,7 +33,7 @@ else
             </select>
             <label>Năm</label>
             <select @bind="_year" @bind:after="OnFilterChanged">
-                @for (int y = DateTime.Now.Year - 5; y <= DateTime.Now.Year + 1; y++) { <option value="@y">@y</option> }
+                @for (int y = VietnamDate.Now.Year - 5; y <= VietnamDate.Now.Year + 1; y++) { <option value="@y">@y</option> }
             </select>
         </div>
 
@@ -197,8 +197,8 @@ else
     private List<AttendanceDetailRow> _allDetails = new();
 
     private int _classId;
-    private int _month = DateTime.Now.Month;
-    private int _year = DateTime.Now.Year;
+    private int _month = VietnamDate.Now.Month;
+    private int _year = VietnamDate.Now.Year;
 
     private string _studentSearchText = "";
     private int _studentCurrentPage = 1;

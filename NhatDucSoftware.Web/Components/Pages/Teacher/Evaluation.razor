@@ -54,7 +54,7 @@ else
             <div class="form-group">
                 <label>Năm</label>
                 <select @bind="_year" @bind:after="OnPeriodChanged">
-                    @for (int y = DateTime.Now.Year - 2; y <= DateTime.Now.Year + 1; y++) { <option value="@y">@y</option> }
+                    @for (int y = VietnamDate.Now.Year - 2; y <= VietnamDate.Now.Year + 1; y++) { <option value="@y">@y</option> }
                 </select>
             </div>
             <div class="form-group">
@@ -167,8 +167,8 @@ else
     private List<ClassStudentEvaluationRow> _reviewRows = new();
     private int _classId;
     private int _studentId;
-    private int _month = DateTime.Now.Month;
-    private int _year = DateTime.Now.Year;
+    private int _month = VietnamDate.Now.Month;
+    private int _year = VietnamDate.Now.Year;
     private int _filterClassId;
     private string _filterStatus = "all";
     private int _pageSize = 15;

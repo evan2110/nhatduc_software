@@ -333,10 +333,10 @@ else
 
     private static TeacherHomeAlertBundle EmptyBundle() => new()
     {
-        FromDate = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1),
-        ToDate = DateTime.Today,
-        Year = DateTime.Now.Year,
-        Month = DateTime.Now.Month
+        FromDate = new DateTime(VietnamDate.Now.Year, VietnamDate.Now.Month, 1),
+        ToDate = VietnamDate.Today,
+        Year = VietnamDate.Now.Year,
+        Month = VietnamDate.Now.Month
     };
 
     private void OpenAnnouncementModal()

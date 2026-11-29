@@ -331,8 +331,8 @@ else
     private List<TeacherExpenseDetailStat> _teacherDetails = new();
     private List<ClassTuitionDetailStat> _classDetails = new();
     private List<int> _years = new();
-    private int _selectedYear = DateTime.Now.Year;
-    private int _selectedMonth = DateTime.Now.Month;
+    private int _selectedYear = VietnamDate.Now.Year;
+    private int _selectedMonth = VietnamDate.Now.Month;
     private StudentCommendationStat? _mostDiligent;
     private StudentCommendationStat? _topAchievement;
     private string? _message;
@@ -405,8 +405,8 @@ else
 
     private void BindYears()
     {
-        var minYear = _revenueByYear.Count > 0 ? _revenueByYear.Min(x => x.Year) : DateTime.Now.Year;
-        var maxYear = Math.Max(_revenueByYear.Count > 0 ? _revenueByYear.Max(x => x.Year) : DateTime.Now.Year, DateTime.Now.Year);
+        var minYear = _revenueByYear.Count > 0 ? _revenueByYear.Min(x => x.Year) : VietnamDate.Now.Year;
+        var maxYear = Math.Max(_revenueByYear.Count > 0 ? _revenueByYear.Max(x => x.Year) : VietnamDate.Now.Year, VietnamDate.Now.Year);
         _years = Enumerable.Range(minYear, maxYear - minYear + 1).OrderByDescending(x => x).ToList();
         if (!_years.Contains(_selectedYear)) _selectedYear = _years.First();
     }

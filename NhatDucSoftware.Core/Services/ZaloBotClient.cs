@@ -15,6 +15,21 @@ public static class ZaloBotRequest
         $"https://bot-api.zaloplatforms.com/bot{token}/setWebhook";
 }
 
+/// <summary>
+/// One text_styles run of Zalo sendMessage. Start and Len count UTF-16 code units,
+/// which is how .NET strings index, so an emoji takes 2.
+/// </summary>
+public sealed record ZaloTextStyle(int Start, int Len, IReadOnlyList<string> St);
+
+public static class ZaloStyle
+{
+    public const string Bold = "b";
+    public const string Large = "f_18";
+    public const string Red = "c_db342e";
+    public const string Green = "c_15a85f";
+    public const string Orange = "c_f27806";
+}
+
 public sealed class ZaloBotClient
 {
     public const string NotConfiguredMessage = "Chưa cấu hình Zalo Bot.";
@@ -43,16 +58,25 @@ public sealed class ZaloBotClient
         return SendTextToAsync(_chatId, text, cancellationToken);
     }
 
-    public async Task SendTextToAsync(string chatId, string text, CancellationToken cancellationToken = default)
+    public Task SendTextToAsync(string chatId, string text, CancellationToken cancellationToken = default)
+    {
+        return SendTextToAsync(chatId, text, null, cancellationToken);
+    }
+
+    public async Task SendTextToAsync(string chatId, string text, IReadOnlyList<ZaloTextStyle>? styles, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(_token) || string.IsNullOrWhiteSpace(chatId))
         {
             throw new InvalidOperationException(NotConfiguredMessage);
         }
 
-        foreach (var chunk in HomeworkResultMessage.Split(text))
+        var chunks = HomeworkResultMessage.Split(text);
+        // Style offsets point into the whole text, so they only hold when it goes out
+        // as one unchanged chunk. Otherwise send plain rather than style the wrong letters.
+        var keepStyles = styles is { Count: > 0 } && chunks.Count == 1 && chunks[0] == text;
+        foreach (var chunk in chunks)
         {
-            await SendChunkAsync(chatId, chunk, cancellationToken);
+            await SendChunkAsync(chatId, chunk, keepStyles ? styles : null, cancellationToken);
         }
     }
 
@@ -87,9 +111,16 @@ public sealed class ZaloBotClient
         }
     }
 
-    private async Task SendChunkAsync(string chatId, string text, CancellationToken cancellationToken)
+    private async Task SendChunkAsync(string chatId, string text, IReadOnlyList<ZaloTextStyle>? styles, CancellationToken cancellationToken)
     {
-        var payload = JsonSerializer.Serialize(new { chat_id = chatId, text }, JsonOptions);
+        var payload = styles is null
+            ? JsonSerializer.Serialize(new { chat_id = chatId, text }, JsonOptions)
+            : JsonSerializer.Serialize(new
+            {
+                chat_id = chatId,
+                text,
+                text_styles = styles.Select(style => new { start = style.Start, len = style.Len, st = style.St })
+            }, JsonOptions);
         using var request = new HttpRequestMessage(HttpMethod.Post, ZaloBotRequest.SendMessageEndpoint(_token));
         request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
         using var response = await _http.SendAsync(request, cancellationToken);

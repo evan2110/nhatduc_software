@@ -40,7 +40,7 @@ else
             </select>
             <label>Năm</label>
             <select @bind="_year" @bind:after="LoadPayroll">
-                @for (int y = DateTime.Now.Year - 2; y <= DateTime.Now.Year + 1; y++) { <option value="@y">@y</option> }
+                @for (int y = VietnamDate.Now.Year - 2; y <= VietnamDate.Now.Year + 1; y++) { <option value="@y">@y</option> }
             </select>
             @if (Session.CanManagePaySettings)
             {
@@ -232,7 +232,7 @@ else
                 <div class="form-grid">
                     <div class="form-group">
                         <label>Ngày</label>
-                        <input type="date" @bind="_makeupDate" max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                        <input type="date" @bind="_makeupDate" max="@VietnamDate.Today.ToString("yyyy-MM-dd")" />
                     </div>
                     <div class="form-group">
                         <label>Ca</label>
@@ -272,7 +272,7 @@ else
                         }
                     </select>
                     <label>Ngày</label>
-                    <input type="date" @bind="_makeupAttDate" @bind:after="OnMakeupAttendanceFilterChanged" max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                    <input type="date" @bind="_makeupAttDate" @bind:after="OnMakeupAttendanceFilterChanged" max="@VietnamDate.Today.ToString("yyyy-MM-dd")" />
                     <label>Ca</label>
                     <select @bind="_makeupAttShift" @bind:after="LoadMakeupStudents" disabled="@(_makeupAttShifts.Count == 0)">
                         @foreach (var shift in _makeupAttShifts)
@@ -606,8 +606,8 @@ else
     private List<ClassInfo> _classes = new();
     private List<TeacherClassPaySetting> _paySettings = new();
     private List<AttendanceRow> _makeupAttendanceRows = new();
-    private int _month = DateTime.Now.Month;
-    private int _year = DateTime.Now.Year;
+    private int _month = VietnamDate.Now.Month;
+    private int _year = VietnamDate.Now.Year;
     private int? _selectedTeacherId;
     private int _paySettingsTeacherId;
     private string? _message;
@@ -615,7 +615,7 @@ else
     private bool _showPaySettings;
     private bool _showMakeupTimesheet;
     private string _makeupTeacherName = "";
-    private DateTime _makeupDate = DateTime.Today;
+    private DateTime _makeupDate = VietnamDate.Today;
     private int _makeupShift = 1;
     private bool _makeupPresent = true;
     private string _makeupNote = "";
@@ -625,7 +625,7 @@ else
     private bool _showMakeupAttendance;
     private bool _showExportModal;
     private int _makeupClassId;
-    private DateTime _makeupAttDate = DateTime.Today;
+    private DateTime _makeupAttDate = VietnamDate.Today;
     private int _makeupAttShift;
     private List<int> _makeupAttShifts = new();
     private string? _makeupAttMessage;
@@ -635,8 +635,8 @@ else
     private int _detailCurrentPage = 1;
     private int _detailPageSize = 15;
 
-    private DateTime _exportFromDate = new(DateTime.Now.Year, DateTime.Now.Month, 1);
-    private DateTime _exportToDate = new(DateTime.Now.Year, DateTime.Now.Month, DateTime.DaysInMonth(DateTime.Now.Year, DateTime.Now.Month));
+    private DateTime _exportFromDate = new(VietnamDate.Now.Year, VietnamDate.Now.Month, 1);
+    private DateTime _exportToDate = new(VietnamDate.Now.Year, VietnamDate.Now.Month, DateTime.DaysInMonth(VietnamDate.Now.Year, VietnamDate.Now.Month));
     private int? _sendingPayrollTeacherId;
 
     private bool _showPayrollEmailPreview;
@@ -1185,7 +1185,7 @@ else
     {
         if (_selectedTeacherId is null) return;
         _makeupTeacherName = _payrollRows.First(r => r.TeacherId == _selectedTeacherId).Name;
-        _makeupDate = DateTime.Today;
+        _makeupDate = VietnamDate.Today;
         _makeupMessage = null;
         _makeupIsError = false;
         _showMakeupTimesheet = true;
@@ -1202,7 +1202,7 @@ else
         if (_makeupClassId <= 0)
             _makeupClassId = _classes[0].Id;
 
-        _makeupAttDate = DateTime.Today;
+        _makeupAttDate = VietnamDate.Today;
         _makeupAttMessage = null;
         _makeupAttIsError = false;
         _showMakeupAttendance = true;
@@ -1213,7 +1213,7 @@ else
     private void SaveMakeupTimesheet()
     {
         if (_selectedTeacherId is null) return;
-        if (_makeupDate.Date > DateTime.Today)
+        if (_makeupDate.Date > VietnamDate.Today)
         {
             _makeupMessage = "Chỉ được phép chấm công bù cho các ngày từ hôm nay trở về trước.";
             _makeupIsError = true;
@@ -1305,7 +1305,7 @@ else
             return;
         }
 
-        if (_makeupAttDate.Date > DateTime.Today)
+        if (_makeupAttDate.Date > VietnamDate.Today)
         {
             _makeupAttMessage = "Chỉ được phép điểm danh bù cho các ngày từ hôm nay trở về trước.";
             _makeupAttIsError = true;

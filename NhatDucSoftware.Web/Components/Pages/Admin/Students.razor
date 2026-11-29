@@ -182,7 +182,7 @@ else
                     </select>
                     <label>Năm</label>
                     <select @bind="_evalYear" @bind:after="LoadEvaluations">
-                        @for (int y = DateTime.Now.Year - 2; y <= DateTime.Now.Year + 1; y++) { <option value="@y">@y</option> }
+                        @for (int y = VietnamDate.Now.Year - 2; y <= VietnamDate.Now.Year + 1; y++) { <option value="@y">@y</option> }
                     </select>
                     <button class="btn btn-secondary" @onclick="CloseEvalModal">Đóng</button>
                 </div>
@@ -296,8 +296,8 @@ else
     private bool _showEvalModal;
     private List<ClassInfo> _evalClasses = new();
     private int _evalClassId;
-    private int _evalMonth = DateTime.Now.Month;
-    private int _evalYear = DateTime.Now.Year;
+    private int _evalMonth = VietnamDate.Now.Month;
+    private int _evalYear = VietnamDate.Now.Year;
     private string _evalSearchText = "";
     private List<ClassStudentEvaluationRow> _evaluations = new();
     private bool _showBalanceHistoryModal;
@@ -597,8 +597,8 @@ else
     {
         _evalClasses = ClassService.GetAll();
         _evalSearchText = "";
-        _evalMonth = DateTime.Now.Month;
-        _evalYear = DateTime.Now.Year;
+        _evalMonth = VietnamDate.Now.Month;
+        _evalYear = VietnamDate.Now.Year;
 
         if (_evalClasses.Count > 0)
         {

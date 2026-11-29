@@ -6,6 +6,7 @@ using System.Text;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using MimeKit;
+using NhatDucSoftware.Core.Helpers;
 using NhatDucSoftware.Core.Models;
 
 namespace NhatDucSoftware.Core.Services;
@@ -190,7 +191,7 @@ public class TeacherTimesheetNotificationService
         var message = new MimeMessage();
         message.From.Add(new MailboxAddress(config.FromEmail, config.FromEmail));
         message.To.Add(MailboxAddress.Parse(RecipientEmail));
-        message.Subject = $"[Cham cong giao vien] {teacher.FullName} - {DateTime.Now:dd/MM/yyyy HH:mm}";
+        message.Subject = $"[Cham cong giao vien] {teacher.FullName} - {VietnamDate.Now:dd/MM/yyyy HH:mm}";
         message.Body = new TextPart("plain")
         {
             Text = BuildEmailBody(teacher, username, entries),
@@ -371,7 +372,7 @@ public class TeacherTimesheetNotificationService
         sb.AppendLine("Thong tin cham cong giao vien");
         sb.AppendLine($"Giao vien: {teacher.FullName} (ID: {teacher.Id})");
         sb.AppendLine($"Tai khoan: {username}");
-        sb.AppendLine($"Thoi gian gui: {DateTime.Now:dd/MM/yyyy HH:mm:ss}");
+        sb.AppendLine($"Thoi gian gui: {VietnamDate.Now:dd/MM/yyyy HH:mm:ss}");
         sb.AppendLine();
         sb.AppendLine("Chi tiet cham cong:");
 

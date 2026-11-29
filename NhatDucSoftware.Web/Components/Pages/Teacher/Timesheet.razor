@@ -30,7 +30,7 @@ else
             </select>
             <label>Năm</label>
             <select @bind="_year" @bind:after="LoadTimesheet">
-                @for (int y = DateTime.Now.Year - 2; y <= DateTime.Now.Year + 1; y++) { <option value="@y">@y</option> }
+                @for (int y = VietnamDate.Now.Year - 2; y <= VietnamDate.Now.Year + 1; y++) { <option value="@y">@y</option> }
             </select>
             <button class="btn btn-primary" @onclick="SaveTimesheet">Lưu chấm công</button>
             <span class="text-bold">Tổng ca: @_totalShifts</span>
@@ -112,8 +112,8 @@ else
 }
 
 @code {
-    private int _month = DateTime.Now.Month;
-    private int _year = DateTime.Now.Year;
+    private int _month = VietnamDate.Now.Month;
+    private int _year = VietnamDate.Now.Year;
     private int _totalShifts;
     private bool _isDualRole;
     private bool _requiresPreschoolNote;
@@ -159,7 +159,7 @@ else
             {
                 Day = d,
                 Label = $"{d:D2}/{_month:D2}/{_year}",
-                IsToday = date.Date == DateTime.Today,
+                IsToday = date.Date == VietnamDate.Today,
                 Notes = notes,
                 Places = places
             };
@@ -213,7 +213,7 @@ else
         foreach (var day in _days)
         {
             var workDate = new DateTime(_year, _month, day.Day);
-            if (workDate.Date != DateTime.Today)
+            if (workDate.Date != VietnamDate.Today)
             {
                 skipped++;
                 continue;

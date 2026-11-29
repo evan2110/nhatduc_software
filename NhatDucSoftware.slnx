@@ -2,4 +2,5 @@
   <Project Path="NhatDucSoftware/NhatDucSoftware.csproj" />
   <Project Path="NhatDucSoftware.Core/NhatDucSoftware.Core.csproj" />
   <Project Path="NhatDucSoftware.Web/NhatDucSoftware.Web.csproj" />
+  <Project Path="NhatDucSoftware.Mcp/NhatDucSoftware.Mcp.csproj" />
 </Solution>

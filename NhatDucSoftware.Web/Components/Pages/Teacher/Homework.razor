@@ -319,7 +319,7 @@ else
 
     private int _classId;
     private string _title = "";
-    private DateTime _assignedOn = DateTime.Today;
+    private DateTime _assignedOn = VietnamDate.Today;
     private string _kind = HomeworkKind.Written;
     private RichTextEditor? _promptEditor;
     private string _newAnswerKey = "";
@@ -524,7 +524,8 @@ else
                 text,
                 "Đã tạo bài tập và gửi đề vào nhóm Zalo của lớp.",
                 "Đã tạo bài tập. Lớp chưa gắn nhóm Zalo. Trong nhóm của lớp, nhắc Bot Nhật Đức và gửi đúng tên lớp.",
-                "Đã tạo bài tập. Zalo chưa nhận được đề bài.");
+                "Đã tạo bài tập. Zalo chưa nhận được đề bài.",
+                HomeworkAnnouncement.Styles(text));
         }
         catch (Exception ex)
         {
@@ -1021,7 +1022,7 @@ else
         }
     }
 
-    private async Task SendToClassAsync(int classId, string text, string sent, string missing, string failed)
+    private async Task SendToClassAsync(int classId, string text, string sent, string missing, string failed, IReadOnlyList<ZaloTextStyle>? styles = null)
     {
         var chatId = ZaloChats.GetChatId(classId);
         RefreshClassZalo();
@@ -1033,7 +1034,7 @@ else
 
         try
         {
-            await ZaloSendRetry.SendAsync(Zalo, ZaloChats.BotKeyFor(chatId), chatId, text, Logger);
+            await ZaloSendRetry.SendAsync(Zalo, ZaloChats.BotKeyFor(chatId), chatId, text, Logger, styles);
             ShowSuccess(sent);
         }
         catch (InvalidOperationException ex) when (ex.Message == ZaloBotClient.NotConfiguredMessage)

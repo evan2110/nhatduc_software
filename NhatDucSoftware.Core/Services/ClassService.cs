@@ -412,7 +412,7 @@ WHERE ClassId = @classId AND StudentId = @studentId;";
 VALUES(@classId, @studentId, @joinedDate);";
             add.Parameters.AddWithValue("@classId", toClassId);
             add.Parameters.AddWithValue("@studentId", studentId);
-            add.Parameters.AddWithValue("@joinedDate", (joinedDate ?? DateTime.Today).Date.ToString("yyyy-MM-dd"));
+            add.Parameters.AddWithValue("@joinedDate", (joinedDate ?? VietnamDate.Today).Date.ToString("yyyy-MM-dd"));
             add.ExecuteNonQuery();
         }
 
@@ -444,7 +444,7 @@ ORDER BY s.Id ASC;";
     }
 
     internal static DateTime ParseJoinedDate(string value) =>
-        DateTime.TryParse(value, out var parsed) ? parsed.Date : DateTime.Today;
+        DateTime.TryParse(value, out var parsed) ? parsed.Date : VietnamDate.Today;
 
     public int? GetTeacherIdByClass(int classId)
     {

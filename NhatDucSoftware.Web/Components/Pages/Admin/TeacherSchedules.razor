@@ -304,7 +304,7 @@ else
 }
 
 @code {
-    private DateTime _selectedDate = DateTime.Today;
+    private DateTime _selectedDate = VietnamDate.Today;
     private List<TeacherDailyScheduleRow> _rows = new();
     private int? _selectedTeacherId;
     private TeacherDailyScheduleDetail? _detail;
@@ -454,7 +454,7 @@ else
             return;
         }
 
-        if (_selectedDate.Date > DateTime.Today)
+        if (_selectedDate.Date > VietnamDate.Today)
         {
             _message = "Chỉ được chấm công bù cho các ngày từ hôm nay trở về trước.";
             _isError = true;

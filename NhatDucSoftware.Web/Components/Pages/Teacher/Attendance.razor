@@ -33,7 +33,7 @@ else
                 }
             </select>
             <label>Ngày</label>
-            <input type="date" @bind="_sessionDate" @bind:after="OnFilterChanged" min="@DateTime.Today.ToString("yyyy-MM-dd")" max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+            <input type="date" @bind="_sessionDate" @bind:after="OnFilterChanged" min="@VietnamDate.Today.ToString("yyyy-MM-dd")" max="@VietnamDate.Today.ToString("yyyy-MM-dd")" />
             <label>Ca</label>
             <select @bind="_shiftNumber" @bind:after="LoadStudents" disabled="@(_shifts.Count == 0)">
                 @foreach (var shift in _shifts)
@@ -75,7 +75,7 @@ else
     private List<int> _shifts = new();
     private int _classId;
     private int _shiftNumber;
-    private DateTime _sessionDate = DateTime.Today;
+    private DateTime _sessionDate = VietnamDate.Today;
     private string? _message;
     private bool _isError;
 
@@ -167,7 +167,7 @@ else
             return;
         }
 
-        if (_sessionDate.Date != DateTime.Today)
+        if (_sessionDate.Date != VietnamDate.Today)
         {
             _message = "Tài khoản giáo viên chỉ được điểm danh trong ngày hôm nay.";
             _isError = true;

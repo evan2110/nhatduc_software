@@ -1,5 +1,6 @@
 using System.Data.Common;
 using NhatDucSoftware.Core.Data;
+using NhatDucSoftware.Core.Helpers;
 using NhatDucSoftware.Core.Models;
 
 namespace NhatDucSoftware.Core.Services;
@@ -17,7 +18,7 @@ public class TeacherHomeAlertService
 
     private TeacherHomeAlertBundle BuildAlerts(DateTime? asOf, int? teacherId, string? teacherName)
     {
-        var today = (asOf ?? DateTime.Now).Date;
+        var today = (asOf ?? VietnamDate.Now).Date;
         var from = new DateTime(today.Year, today.Month, 1);
         var bundle = CreateEmptyBundle(from, today);
 

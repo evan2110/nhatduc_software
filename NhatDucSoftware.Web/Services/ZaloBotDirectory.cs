@@ -27,9 +27,9 @@ public sealed class ZaloBotDirectory
         return _bots.Count == 0 ? null : _bots[0].Client;
     }
 
-    public async Task SendTextToAsync(string? botKey, string chatId, string text, CancellationToken cancellationToken = default)
+    public async Task SendTextToAsync(string? botKey, string chatId, string text, IReadOnlyList<ZaloTextStyle>? styles = null, CancellationToken cancellationToken = default)
     {
         var client = Find(botKey) ?? throw new InvalidOperationException(ZaloBotClient.NotConfiguredMessage);
-        await client.SendTextToAsync(chatId, text, cancellationToken);
+        await client.SendTextToAsync(chatId, text, styles, cancellationToken);
     }
 }

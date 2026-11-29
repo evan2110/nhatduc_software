@@ -38,7 +38,7 @@ else
             </select>
             <label>Năm</label>
             <select @bind="_year" @bind:after="OnFilterChanged">
-                @for (int y = DateTime.Now.Year - 5; y <= DateTime.Now.Year + 1; y++) { <option value="@y">@y</option> }
+                @for (int y = VietnamDate.Now.Year - 5; y <= VietnamDate.Now.Year + 1; y++) { <option value="@y">@y</option> }
             </select>
             <a class="btn btn-success" href="@($"/api/export/payments/{_month}/{_year}/{_classId}")" target="_blank">Xuất Excel</a>
             <a class="btn btn-success" href="@ClassTuitionExportUrl" target="_blank">Xuất Excel theo lớp</a>
@@ -524,8 +524,8 @@ else
     private List<ClassInfo> _classes = new();
     private List<PaymentClassListRow> _allPaymentRows = new();
     private int _classId;
-    private int _month = DateTime.Now.Month;
-    private int _year = DateTime.Now.Year;
+    private int _month = VietnamDate.Now.Month;
+    private int _year = VietnamDate.Now.Year;
     private string _searchText = "";
     private int _currentPage = 1;
     private int _pageSize = 15;
@@ -567,7 +567,7 @@ else
     private ClassPaymentSummary _summary = new();
     private PaymentMonthBatch? _monthBatch;
 
-    private bool IsCurrentMonth => _month == DateTime.Now.Month && _year == DateTime.Now.Year;
+    private bool IsCurrentMonth => _month == VietnamDate.Now.Month && _year == VietnamDate.Now.Year;
     private bool IsFinalizeButtonDisabled =>
         _classId > 0 ? _isFinalized : _pendingFinalizeCount <= 0;
     private bool CanCollectForSelectedMonth => _classId == 0 && IsCurrentMonth && _collectibleRemaining > 0;

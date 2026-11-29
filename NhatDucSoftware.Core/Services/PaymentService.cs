@@ -530,7 +530,7 @@ WHERE Id = @studentId AND Balance >= @amount;";
 
     private static void EnsureCurrentMonth(int month, int year)
     {
-        var today = DateTime.Today;
+        var today = VietnamDate.Today;
         if (month != today.Month || year != today.Year)
         {
             throw new InvalidOperationException("Chỉ được phép thu học phí của tháng hiện tại.");
@@ -619,7 +619,7 @@ SELECT Id, Amount, PaymentDate FROM Payments WHERE Id = @paymentId;";
             throw new InvalidOperationException("Số tiền thu bắt buộc phải lớn hơn 0.");
         }
 
-        var today = DateTime.Today;
+        var today = VietnamDate.Today;
         if (classId is int collectClassId && IsFinalized(collectClassId, today.Month, today.Year))
         {
             throw new InvalidOperationException("Tháng này đã được chốt số liệu, không thể thu học phí.");

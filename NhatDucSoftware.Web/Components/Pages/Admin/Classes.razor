@@ -312,7 +312,7 @@ else
     private int _courseId;
     private int _teacherId;
     private string _status = "Active";
-    private DateTime _inactiveFromWeek = DateTime.Today;
+    private DateTime _inactiveFromWeek = VietnamDate.Today;
     private int _addStudentId;
     private string _studentSearchText = "";
     private string _classSearchText = "";
@@ -325,11 +325,11 @@ else
     private int _transferTargetClassId;
     private string _transferStudentName = "";
     private string _addStudentName = "";
-    private DateTime _addStudentJoinedDate = DateTime.Today;
+    private DateTime _addStudentJoinedDate = VietnamDate.Today;
 
     private bool _showSchedule;
     private string _scheduleClassName = "";
-    private DateTime _weekDate = DateTime.Today;
+    private DateTime _weekDate = VietnamDate.Today;
     private HashSet<(int Day, int Shift)> _scheduleShifts = new();
 
     protected override void OnInitialized()
@@ -448,7 +448,7 @@ else
         _teacherId = c.TeacherId ?? 0;
         _status = c.Status;
         _inactiveFromWeek = string.IsNullOrWhiteSpace(c.InactiveFromWeekStart)
-            ? DateTime.Today
+            ? VietnamDate.Today
             : DateTime.Parse(c.InactiveFromWeekStart);
         _classStudents = ClassService.GetStudentsInClass(c.Id);
         _selectedStudentInClassId = null;
@@ -523,7 +523,7 @@ else
     private void OpenAddStudentModal()
     {
         if (_selectedClassId is null || _addStudentId <= 0) return;
-        _addStudentJoinedDate = DateTime.Today;
+        _addStudentJoinedDate = VietnamDate.Today;
         _showAddStudentModal = true;
     }
 
@@ -612,7 +612,7 @@ else
 
         if (_selectedClassId is null) return;
         _scheduleClassName = _className;
-        _weekDate = DateTime.Today;
+        _weekDate = VietnamDate.Today;
         _showSchedule = true;
         LoadSchedule();
     }

@@ -203,6 +203,30 @@ public class ZaloBotClientTests
         Assert.DoesNotContain("secret-token", ex.Message);
     }
 
+    [Fact]
+    public async Task SendTextToAsync_SendsTextStylesOnlyWhenGiven()
+    {
+        var handler = new RecordingHandler();
+        var client = new ZaloBotClient(new HttpClient(handler), "test-token", "chat-1");
+
+        await client.SendTextToAsync("chat-1", "Xin chào", [new ZaloTextStyle(0, 3, ["b", "c_db342e"])]);
+        await client.SendTextToAsync("chat-1", "Xin chào");
+
+        Assert.Contains("\"text_styles\":[{\"start\":0,\"len\":3,\"st\":[\"b\",\"c_db342e\"]}]", handler.Bodies[0]);
+        Assert.DoesNotContain("text_styles", handler.Bodies[1]);
+    }
+
+    [Fact]
+    public async Task SendTextToAsync_DropsStylesWhenTheTextIsSplit()
+    {
+        var handler = new RecordingHandler();
+        var client = new ZaloBotClient(new HttpClient(handler), "test-token", "chat-1");
+
+        await client.SendTextToAsync("chat-1", new string('c', 2001), [new ZaloTextStyle(0, 3, ["b"])]);
+
+        Assert.All(handler.Bodies, body => Assert.DoesNotContain("text_styles", body));
+    }
+
     private static string ReadText(string body)
     {
         using var document = System.Text.Json.JsonDocument.Parse(body);
