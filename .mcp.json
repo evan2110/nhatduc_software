@@ -4,7 +4,8 @@
       "command": "dotnet",
       "args": ["NhatDucSoftware.Mcp/bin/Release/net8.0/NhatDucSoftware.Mcp.dll"],
       "env": {
-        "SUPABASE_DB_PASSWORD": "${SUPABASE_DB_PASSWORD}"
+        "SUPABASE_DB_PASSWORD": "${SUPABASE_DB_PASSWORD}",
+        "NHATDUC_MCP_ADMIN": "${NHATDUC_MCP_ADMIN:-}"
       }
     }
   }

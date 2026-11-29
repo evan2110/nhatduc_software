@@ -63,7 +63,8 @@ ORDER BY s.Id ASC;";
         return Convert.ToInt32(cmd.ExecuteScalar());
     }
 
-    public void Add(Student student, int? updatedByUserId = null, string? slipPassword = null)
+    /// <summary>Thêm học viên, trả về Id mới.</summary>
+    public int Add(Student student, int? updatedByUserId = null, string? slipPassword = null)
     {
         ValidateStudent(student);
 
@@ -115,6 +116,8 @@ VALUES(@id, @name, @phone, @mail, @birthYear, @address, '', @status, @createdAt,
         }
 
         transaction.Commit();
+        student.Id = nextId;
+        return nextId;
     }
 
     public Dictionary<int, string> ListSlipPasswords()

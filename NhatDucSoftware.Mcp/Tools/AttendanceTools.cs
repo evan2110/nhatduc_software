@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using NhatDucSoftware.Core.Helpers;
 using NhatDucSoftware.Core.Models;
@@ -165,19 +164,5 @@ public sealed class AttendanceTools(
                 overwrite,
                 dryRun));
 
-    /// <summary>
-    /// Lỗi nghiệp vụ (InvalidOperationException) được trả nguyên văn cho model qua McpException;
-    /// lỗi khác để SDK xử lý như lỗi nội bộ.
-    /// </summary>
-    private static T Run<T>(Func<T> action)
-    {
-        try
-        {
-            return action();
-        }
-        catch (InvalidOperationException ex)
-        {
-            throw new McpException(ex.Message);
-        }
-    }
+    private static T Run<T>(Func<T> action) => ToolRunner.Run(action);
 }

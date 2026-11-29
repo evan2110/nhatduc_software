@@ -1,10 +1,14 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿using System.Text.Encodings.Web;
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using ModelContextProtocol;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using NhatDucSoftware.Core.Data;
 using NhatDucSoftware.Core.Services;
+using NhatDucSoftware.Mcp;
 
-// MCP server (stdio) cho chấm công & điểm danh bổ sung.
+// MCP server (stdio): chấm công & điểm danh bổ sung, tạo học viên/giáo viên, học phí, lương, báo cáo.
 // stdout dành riêng cho giao thức MCP: mọi log phải ra stderr.
 var builder = Host.CreateApplicationBuilder(args);
 builder.Logging.ClearProviders();
@@ -27,11 +31,21 @@ builder.Services.AddSingleton<AttendanceService>();
 builder.Services.AddSingleton<ClassService>();
 builder.Services.AddSingleton<TeacherService>();
 builder.Services.AddSingleton<ClassScheduleService>();
+builder.Services.AddSingleton<StudentService>();
+builder.Services.AddSingleton(_ => new PaymentService());
+builder.Services.AddSingleton(_ => new TeacherTimesheetService());
+// ReportService giữ cache theo năm: tạo mới mỗi lần gọi để số liệu luôn mới.
+builder.Services.AddTransient(_ => new ReportService());
+builder.Services.AddSingleton<McpActor>();
 
 builder.Services
     .AddMcpServer()
     .WithStdioServerTransport()
-    .WithToolsFromAssembly();
+    // Giữ nguyên tiếng Việt trong JSON trả về thay vì \uXXXX (gọn hơn cho model).
+    .WithToolsFromAssembly(serializerOptions: new JsonSerializerOptions(McpJsonUtilities.DefaultOptions)
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    });
 
 await builder.Build().RunAsync();
 return 0;
