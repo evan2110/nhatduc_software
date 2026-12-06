@@ -29,17 +29,41 @@ public class TeacherTimesheetNotificationService
     private readonly ClassService _classService;
     private readonly EvaluationService _evaluationService;
     private readonly ExcelExportService _excelExportService;
+    private readonly TeacherTimesheetService _timesheetService;
 
     public TeacherTimesheetNotificationService(
         AttendanceService attendanceService,
         ClassService classService,
         EvaluationService evaluationService,
-        ExcelExportService excelExportService)
+        ExcelExportService excelExportService,
+        TeacherTimesheetService timesheetService)
     {
         _attendanceService = attendanceService;
         _classService = classService;
         _evaluationService = evaluationService;
         _excelExportService = excelExportService;
+        _timesheetService = timesheetService;
+    }
+
+    /// <summary>
+    /// Các ca có mặt trong tháng, tách Mầm non / Trung tâm theo cùng quy tắc với bảng chi tiết ngày công:
+    /// ca là MN nếu chấm công ở Mầm non, hoặc giáo viên chỉ dạy mầm non.
+    /// </summary>
+    private List<TeacherPayrollShiftDetail> LoadPayrollShiftDetails(Teacher teacher, int year, int month)
+    {
+        var preschoolOnly = teacher is { IsPreschoolTeacher: true, IsCenterTeacher: false };
+        return _timesheetService.GetTimesheetByMonth(teacher.Id, year, month)
+            .Where(t => t.IsPresent)
+            .OrderBy(t => t.WorkDate)
+            .ThenBy(t => t.ShiftNumber)
+            .Select(t => new TeacherPayrollShiftDetail
+            {
+                WorkDate = t.WorkDate.Date,
+                ShiftNumber = t.ShiftNumber,
+                IsPreschool = preschoolOnly || t.WorkPlace == TeacherTimesheet.WorkPlacePreschool,
+                Note = string.IsNullOrWhiteSpace(t.Note) ? null : t.Note.Trim()
+            })
+            .ToList();
     }
 
     public bool TrySendTimesheetEmail(
@@ -102,7 +126,9 @@ public class TeacherTimesheetNotificationService
         try
         {
             var attachment = BuildPayrollAttachment(teacher, payroll.Year, payroll.Month);
-            var message = BuildPayrollMessage(teacher, payroll, config, attachment.FileName, attachment.Bytes);
+            var htmlBody = BuildPayrollEmailHtml(
+                teacher, payroll, LoadPayrollShiftDetails(teacher, payroll.Year, payroll.Month));
+            var message = BuildPayrollMessage(teacher, payroll, config, htmlBody, attachment.FileName, attachment.Bytes);
             var gmailMessageId = await SendMessageAsync(message, config, cancellationToken);
             TryLogPayrollEmail(new TeacherPayrollEmailLog
             {
@@ -112,7 +138,7 @@ public class TeacherTimesheetNotificationService
                 FromEmail = config.FromEmail,
                 ToEmail = teacher.Email!.Trim(),
                 Subject = message.Subject ?? string.Empty,
-                HtmlBody = message.HtmlBody ?? BuildPayrollEmailHtml(teacher, payroll),
+                HtmlBody = htmlBody,
                 AttachmentFileName = attachment.Bytes.Length > 0 ? attachment.FileName : null,
                 MessageId = message.MessageId,
                 GmailMessageId = gmailMessageId,
@@ -259,7 +285,8 @@ VALUES
         {
             ToEmail = teacher.Email.Trim(),
             Subject = $"PHIẾU LƯƠNG Tháng {payroll.Month:D2}/{payroll.Year} - {teacher.FullName}",
-            HtmlBody = BuildPayrollEmailHtml(teacher, payroll),
+            HtmlBody = BuildPayrollEmailHtml(
+                teacher, payroll, LoadPayrollShiftDetails(teacher, payroll.Year, payroll.Month)),
             AttachmentFileName = attachment.FileName,
             AttachmentBytes = attachment.Bytes,
             AttendanceSheets = attachment.Sheets
@@ -340,6 +367,7 @@ VALUES
         Teacher teacher,
         TeacherPayrollEmailData payroll,
         EmailConfig config,
+        string htmlBody,
         string attachmentFileName,
         byte[] attachmentBytes)
     {
@@ -350,7 +378,7 @@ VALUES
 
         var builder = new BodyBuilder
         {
-            HtmlBody = BuildPayrollEmailHtml(teacher, payroll)
+            HtmlBody = htmlBody
         };
 
         if (attachmentBytes.Length > 0)
@@ -524,12 +552,21 @@ VALUES
         return sb.ToString();
     }
 
-    private static string BuildPayrollEmailHtml(Teacher teacher, TeacherPayrollEmailData payroll)
+    private static string BuildPayrollEmailHtml(
+        Teacher teacher,
+        TeacherPayrollEmailData payroll,
+        IReadOnlyList<TeacherPayrollShiftDetail> shifts)
     {
         var totalShifts = payroll.TotalShifts.ToString(CultureInfo.InvariantCulture);
         var totalPay = payroll.TotalPay.ToString("N0", new NumberFormatInfo { NumberGroupSeparator = " " });
         var monthYear = $"Tháng {payroll.Month:D2} năm {payroll.Year}";
         var adjustmentNotesHtml = BuildAdjustmentNotesHtml(payroll.AdjustmentNotes);
+        var preschoolShifts = shifts.Where(s => s.IsPreschool).ToList();
+        var centerShifts = shifts.Where(s => !s.IsPreschool).ToList();
+        var shiftSummaryHtml = shifts.Count == 0
+            ? string.Empty
+            : $"Mầm non: {preschoolShifts.Count} ca<br />Trung tâm: {centerShifts.Count} ca";
+        var shiftDetailsHtml = BuildShiftDetailsHtml(preschoolShifts, centerShifts);
 
         return $"""
 <!DOCTYPE html>
@@ -570,7 +607,7 @@ VALUES
         <td style="border: 1px solid #333; padding: 8px; text-align: center;">1</td>
         <td style="border: 1px solid #333; padding: 8px;">Số ca thực tế</td>
         <td style="border: 1px solid #333; padding: 8px; text-align: right; color: #c00000; font-weight: bold;">{totalShifts}</td>
-        <td style="border: 1px solid #333; padding: 8px;"></td>
+        <td style="border: 1px solid #333; padding: 8px;">{shiftSummaryHtml}</td>
       </tr>
       <tr>
         <td style="border: 1px solid #333; padding: 8px; text-align: center;">2</td>
@@ -580,7 +617,7 @@ VALUES
       </tr>
     </tbody>
   </table>
-
+{shiftDetailsHtml}
   <table style="width: 100%; margin-top: 48px; font-size: 13px; text-align: center;">
     <tr>
       <td style="width: 33%; vertical-align: top;">
@@ -604,6 +641,119 @@ VALUES
 
     private static string WebEncode(string value) =>
         WebUtility.HtmlEncode(value);
+
+    private const string DetailCellStyle = "border: 1px solid #333; padding: 6px;";
+    private const string DetailCellCenterStyle = DetailCellStyle + " text-align: center;";
+
+    /// <summary>
+    /// Bảng chi tiết ca dạy: Mầm non gom theo ngày (ngày, số ca, ghi chú);
+    /// Trung tâm liệt kê từng ca (ngày, ca, ghi chú).
+    /// </summary>
+    private static string BuildShiftDetailsHtml(
+        IReadOnlyList<TeacherPayrollShiftDetail> preschoolShifts,
+        IReadOnlyList<TeacherPayrollShiftDetail> centerShifts)
+    {
+        if (preschoolShifts.Count == 0 && centerShifts.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var sb = new StringBuilder();
+        sb.AppendLine("""
+  <div style="margin-top: 32px; font-weight: bold; font-size: 15px;">CHI TIẾT CA DẠY</div>
+""");
+
+        if (preschoolShifts.Count > 0)
+        {
+            sb.AppendLine($"""
+  <div style="margin-top: 12px; font-weight: bold; font-size: 14px;">1. Mầm non (MN): {preschoolShifts.Count} ca</div>
+  <table style="width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px;">
+    <thead>
+      <tr>
+        <th style="{DetailCellStyle} width: 48px;">STT</th>
+        <th style="{DetailCellStyle} width: 140px;">NGÀY</th>
+        <th style="{DetailCellStyle} width: 70px;">SỐ CA</th>
+        <th style="{DetailCellStyle}">GHI CHÚ</th>
+      </tr>
+    </thead>
+    <tbody>
+""");
+            var index = 1;
+            foreach (var day in preschoolShifts.GroupBy(s => s.WorkDate).OrderBy(g => g.Key))
+            {
+                var notes = string.Join("<br />", day
+                    .Select(s => s.Note)
+                    .Where(n => n is not null)
+                    .Distinct()
+                    .Select(n => WebEncode(n!)));
+                sb.AppendLine($"""
+      <tr>
+        <td style="{DetailCellCenterStyle}">{index++}</td>
+        <td style="{DetailCellCenterStyle}">{FormatWorkDate(day.Key)}</td>
+        <td style="{DetailCellCenterStyle}">{day.Count()}</td>
+        <td style="{DetailCellStyle}">{notes}</td>
+      </tr>
+""");
+            }
+
+            sb.AppendLine("""
+    </tbody>
+  </table>
+""");
+        }
+
+        if (centerShifts.Count > 0)
+        {
+            var sectionNumber = preschoolShifts.Count > 0 ? 2 : 1;
+            sb.AppendLine($"""
+  <div style="margin-top: 16px; font-weight: bold; font-size: 14px;">{sectionNumber}. Trung tâm (TT): {centerShifts.Count} ca</div>
+  <table style="width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px;">
+    <thead>
+      <tr>
+        <th style="{DetailCellStyle} width: 48px;">STT</th>
+        <th style="{DetailCellStyle} width: 140px;">NGÀY</th>
+        <th style="{DetailCellStyle} width: 170px;">CA</th>
+        <th style="{DetailCellStyle}">GHI CHÚ</th>
+      </tr>
+    </thead>
+    <tbody>
+""");
+            var index = 1;
+            foreach (var shift in centerShifts)
+            {
+                sb.AppendLine($"""
+      <tr>
+        <td style="{DetailCellCenterStyle}">{index++}</td>
+        <td style="{DetailCellCenterStyle}">{FormatWorkDate(shift.WorkDate)}</td>
+        <td style="{DetailCellCenterStyle}">{WebEncode(TeacherTimesheet.GetShiftDescription(shift.ShiftNumber))}</td>
+        <td style="{DetailCellStyle}">{(shift.Note is null ? string.Empty : WebEncode(shift.Note))}</td>
+      </tr>
+""");
+            }
+
+            sb.AppendLine("""
+    </tbody>
+  </table>
+""");
+        }
+
+        return sb.ToString();
+    }
+
+    private static string FormatWorkDate(DateTime date)
+    {
+        var weekday = date.DayOfWeek switch
+        {
+            DayOfWeek.Monday => "T2",
+            DayOfWeek.Tuesday => "T3",
+            DayOfWeek.Wednesday => "T4",
+            DayOfWeek.Thursday => "T5",
+            DayOfWeek.Friday => "T6",
+            DayOfWeek.Saturday => "T7",
+            _ => "CN"
+        };
+        return $"{weekday}, {date:dd/MM/yyyy}";
+    }
 
     private static string BuildAdjustmentNotesHtml(IReadOnlyList<string> notes)
     {
@@ -727,6 +877,14 @@ public sealed class TeacherPayrollEmailData
     public int TotalShifts { get; set; }
     public decimal TotalPay { get; set; }
     public List<string> AdjustmentNotes { get; set; } = new();
+}
+
+public sealed class TeacherPayrollShiftDetail
+{
+    public DateTime WorkDate { get; set; }
+    public int ShiftNumber { get; set; }
+    public bool IsPreschool { get; set; }
+    public string? Note { get; set; }
 }
 
 public sealed class TeacherPayrollEmailLog
