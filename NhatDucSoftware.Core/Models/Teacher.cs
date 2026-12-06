@@ -13,6 +13,9 @@ public class Teacher
     public bool IsCenterTeacher { get; set; } = true;
     [Browsable(false)]
     public bool IsPreschoolTeacher { get; set; }
+    /// <summary>True khi giáo viên đã có ảnh QR ngân hàng (ảnh lấy riêng qua TeacherService.GetBankQr).</summary>
+    [Browsable(false)]
+    public bool HasBankQr { get; set; }
     public DateTime? DateOfBirth { get; set; }
     public string? Address { get; set; }
     public string? Qualification { get; set; }

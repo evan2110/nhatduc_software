@@ -333,6 +333,12 @@ ADD COLUMN IF NOT EXISTS Note TEXT;";
         using var addPreschool = connection.CreateCommand();
         addPreschool.CommandText = "ALTER TABLE Teachers ADD COLUMN IF NOT EXISTS IsPreschoolTeacher BOOLEAN NOT NULL DEFAULT FALSE;";
         addPreschool.ExecuteNonQuery();
+
+        using var addBankQr = connection.CreateCommand();
+        addBankQr.CommandText = @"
+ALTER TABLE Teachers ADD COLUMN IF NOT EXISTS BankQrImage BYTEA NULL;
+ALTER TABLE Teachers ADD COLUMN IF NOT EXISTS BankQrContentType TEXT NULL;";
+        addBankQr.ExecuteNonQuery();
     }
 
     private static void MigrateTimesheetWorkPlaceColumn(System.Data.Common.DbConnection connection)

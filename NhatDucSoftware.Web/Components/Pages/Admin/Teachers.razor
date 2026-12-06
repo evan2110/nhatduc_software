@@ -66,6 +66,31 @@ else
             </div>
             <p class="text-muted">Có thể chọn cả hai nếu giáo viên vừa dạy trung tâm vừa dạy mầm non.</p>
         </div>
+        <div class="teacher-bank-qr">
+            <span class="teacher-role-title">Ảnh QR ngân hàng</span>
+            <div class="teacher-bank-qr-body">
+                @if (!string.IsNullOrEmpty(_qrPreviewUrl))
+                {
+                    <img class="teacher-bank-qr-preview" src="@_qrPreviewUrl" alt="QR ngân hàng" />
+                }
+                else
+                {
+                    <div class="teacher-bank-qr-empty">Chưa có QR</div>
+                }
+                <div class="teacher-bank-qr-actions">
+                    <InputFile @key="@_qrInputVersion" OnChange="OnBankQrSelected" accept="image/jpeg,image/png,image/webp" />
+                    <p class="text-muted">JPG, PNG hoặc WEBP. Tối đa 2MB. Bấm <strong>@(_selectedId is null ? "Thêm" : "Cập nhật")</strong> để lưu.</p>
+                    @if (!string.IsNullOrEmpty(_qrPreviewUrl))
+                    {
+                        <button class="btn btn-danger btn-sm" @onclick="RemoveBankQr">Bỏ ảnh QR</button>
+                    }
+                    @if (_qrDirty)
+                    {
+                        <p class="teacher-bank-qr-pending">Có thay đổi ảnh QR chưa lưu.</p>
+                    }
+                </div>
+            </div>
+        </div>
         <div class="toolbar">
             <button class="btn btn-primary" @onclick="AddTeacher">Thêm</button>
             <button class="btn btn-secondary" @onclick="UpdateTeacher" disabled="@(_selectedId is null)">Cập nhật</button>
@@ -86,7 +111,7 @@ else
         <div class="table-responsive">
         <table class="data-table">
             <thead>
-                <tr><th>ID</th><th>Họ tên</th><th>SĐT</th><th>Email</th><th>Trạng thái</th><th>Loại</th><th>Tài khoản</th><th>Mật khẩu</th></tr>
+                <tr><th>ID</th><th>Họ tên</th><th>SĐT</th><th>Email</th><th>Trạng thái</th><th>Loại</th><th>Tài khoản</th><th>Mật khẩu</th><th>QR NH</th></tr>
             </thead>
             <tbody>
                 @foreach (var t in _teachers)
@@ -100,12 +125,36 @@ else
                         <td>@TeacherRoleLabel(t)</td>
                         <td>@GetUsername(t.Id)</td>
                         <td>@GetPassword(t.Id)</td>
+                        <td>
+                            @if (t.HasBankQr)
+                            {
+                                <button class="btn btn-secondary btn-sm" @onclick="() => ViewBankQr(t)" @onclick:stopPropagation="true">Xem QR</button>
+                            }
+                            else
+                            {
+                                <span class="text-muted">—</span>
+                            }
+                        </td>
                     </tr>
                 }
             </tbody>
         </table>
         </div>
     </div>
+
+    @if (_viewQrUrl is not null)
+    {
+        <div class="modal-backdrop" @onclick="CloseBankQr">
+            <div class="modal-content teacher-bank-qr-modal" @onclick:stopPropagation="true">
+                <h3>QR ngân hàng — @_viewQrTeacherName</h3>
+                <img class="teacher-bank-qr-large" src="@_viewQrUrl" alt="QR ngân hàng @_viewQrTeacherName" />
+                <div class="toolbar">
+                    <a class="btn btn-primary" href="@_viewQrUrl" download="@_viewQrFileName">Tải ảnh</a>
+                    <button class="btn btn-secondary" @onclick="CloseBankQr">Đóng</button>
+                </div>
+            </div>
+        </div>
+    }
 }
 
 @code {
@@ -121,6 +170,15 @@ else
     private string _newPassword = "";
     private string? _message;
     private string? _accountInfo;
+
+    // QR ngân hàng: thay đổi được giữ tạm, chỉ lưu khi bấm Thêm / Cập nhật.
+    private string? _qrPreviewUrl;
+    private TeacherBankQr? _pendingQr;
+    private bool _qrDirty;
+    private int _qrInputVersion;
+    private string? _viewQrUrl;
+    private string _viewQrTeacherName = "";
+    private string _viewQrFileName = "";
 
     protected override void OnInitialized()
     {
@@ -166,13 +224,113 @@ else
     {
         _selectedId = t.Id;
         _fullName = t.FullName;
-        _phone = t.Phone;
+        _phone = t.Phone ?? "";
         _email = t.Email ?? "";
         _status = t.Status;
         _isCenterTeacher = t.IsCenterTeacher;
         _isPreschoolTeacher = t.IsPreschoolTeacher;
         _newPassword = "";
         _accountInfo = null;
+        ResetQrState();
+        if (t.HasBankQr)
+        {
+            _qrPreviewUrl = TeacherService.GetBankQr(t.Id)?.ToDataUrl();
+        }
+    }
+
+    private void ResetQrState()
+    {
+        _qrPreviewUrl = null;
+        _pendingQr = null;
+        _qrDirty = false;
+        _qrInputVersion++;
+    }
+
+    private async Task OnBankQrSelected(InputFileChangeEventArgs e)
+    {
+        _message = null;
+        if (e.FileCount == 0) return;
+
+        var file = e.File;
+        if (file.Size > TeacherService.MaxBankQrBytes)
+        {
+            _message = "Ảnh QR quá lớn. Giới hạn 2MB.";
+            _qrInputVersion++;
+            return;
+        }
+
+        if (!TeacherService.AllowedBankQrContentTypes.Contains(file.ContentType))
+        {
+            _message = "Chỉ nhận ảnh QR dạng JPG, PNG hoặc WEBP.";
+            _qrInputVersion++;
+            return;
+        }
+
+        try
+        {
+            await using var stream = file.OpenReadStream(TeacherService.MaxBankQrBytes);
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory);
+            _pendingQr = new TeacherBankQr { Content = memory.ToArray(), ContentType = file.ContentType };
+            _qrPreviewUrl = _pendingQr.ToDataUrl();
+            _qrDirty = true;
+        }
+        catch (Exception ex)
+        {
+            _message = ex.Message;
+            _qrInputVersion++;
+        }
+    }
+
+    private void RemoveBankQr()
+    {
+        _pendingQr = null;
+        _qrPreviewUrl = null;
+        _qrDirty = true;
+        _qrInputVersion++;
+    }
+
+    /// <summary>Lưu thay đổi ảnh QR (nếu có) cho giáo viên vừa thêm / cập nhật.</summary>
+    private void PersistBankQr(int teacherId)
+    {
+        if (!_qrDirty) return;
+
+        if (_pendingQr is not null)
+        {
+            TeacherService.SaveBankQr(teacherId, _pendingQr.Content, _pendingQr.ContentType);
+        }
+        else
+        {
+            TeacherService.RemoveBankQr(teacherId);
+        }
+
+        _pendingQr = null;
+        _qrDirty = false;
+    }
+
+    private void ViewBankQr(Teacher t)
+    {
+        var qr = TeacherService.GetBankQr(t.Id);
+        if (qr is null)
+        {
+            _message = "Giáo viên này chưa có ảnh QR.";
+            return;
+        }
+
+        _viewQrUrl = qr.ToDataUrl();
+        _viewQrTeacherName = t.FullName;
+        var extension = qr.ContentType switch
+        {
+            "image/jpeg" => "jpg",
+            "image/webp" => "webp",
+            _ => "png"
+        };
+        _viewQrFileName = $"QR-{t.Id}-{GetUsername(t.Id)}.{extension}";
+    }
+
+    private void CloseBankQr()
+    {
+        _viewQrUrl = null;
     }
 
     private bool TryValidateTeacherForm()
@@ -198,7 +356,7 @@ else
 
         try
         {
-            var (username, password) = TeacherService.Add(new Teacher
+            var teacher = new Teacher
             {
                 FullName = _fullName.Trim(),
                 Phone = _phone.Trim(),
@@ -206,8 +364,17 @@ else
                 Status = _status,
                 IsCenterTeacher = _isCenterTeacher,
                 IsPreschoolTeacher = _isPreschoolTeacher
-            });
+            };
+            var (username, password) = TeacherService.Add(teacher);
             _message = "Đã thêm giáo viên.";
+            try
+            {
+                PersistBankQr(teacher.Id);
+            }
+            catch (Exception qrEx)
+            {
+                _message = $"Đã thêm giáo viên nhưng chưa lưu được ảnh QR: {qrEx.Message}";
+            }
             _accountInfo = $"Tài khoản: {username} / Mật khẩu: {password}";
             LoadTeachers();
             ClearForm();
@@ -232,6 +399,7 @@ else
                 IsCenterTeacher = _isCenterTeacher,
                 IsPreschoolTeacher = _isPreschoolTeacher
             });
+            PersistBankQr(_selectedId.Value);
             _message = "Đã cập nhật giáo viên.";
             LoadTeachers();
         }
@@ -301,5 +469,6 @@ else
         _status = "Active";
         _isCenterTeacher = true;
         _isPreschoolTeacher = false;
+        ResetQrState();
     }
 }

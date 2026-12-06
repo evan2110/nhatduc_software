@@ -14,7 +14,7 @@ public class TeacherService
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT Id, FullName, Phone, Email, Status, IsCenterTeacher, IsPreschoolTeacher FROM Teachers ORDER BY Id ASC;";
+        command.CommandText = "SELECT Id, FullName, Phone, Email, Status, IsCenterTeacher, IsPreschoolTeacher, BankQrImage IS NOT NULL FROM Teachers ORDER BY Id ASC;";
         using var reader = command.ExecuteReader();
         while (reader.Read())
         {
@@ -26,11 +26,80 @@ public class TeacherService
                 Email = reader.IsDBNull(3) ? null : reader.GetString(3),
                 Status = reader.GetString(4),
                 IsCenterTeacher = !reader.IsDBNull(5) && reader.GetBoolean(5),
-                IsPreschoolTeacher = !reader.IsDBNull(6) && reader.GetBoolean(6)
+                IsPreschoolTeacher = !reader.IsDBNull(6) && reader.GetBoolean(6),
+                HasBankQr = reader.GetBoolean(7)
             });
         }
 
         return result;
+    }
+
+    public const long MaxBankQrBytes = 2 * 1024 * 1024;
+
+    public static readonly string[] AllowedBankQrContentTypes = { "image/jpeg", "image/png", "image/webp" };
+
+    public TeacherBankQr? GetBankQr(int teacherId)
+    {
+        using var connection = DbContext.CreateConnection();
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT BankQrImage, COALESCE(BankQrContentType, 'image/png') FROM Teachers WHERE Id = @id AND BankQrImage IS NOT NULL;";
+        command.Parameters.AddWithValue("@id", teacherId);
+
+        using var reader = command.ExecuteReader();
+        if (!reader.Read())
+        {
+            return null;
+        }
+
+        return new TeacherBankQr
+        {
+            Content = (byte[])reader.GetValue(0),
+            ContentType = reader.GetString(1)
+        };
+    }
+
+    public void SaveBankQr(int teacherId, byte[] content, string contentType)
+    {
+        if (content.Length == 0)
+        {
+            throw new InvalidOperationException("Ảnh QR rỗng.");
+        }
+
+        if (content.Length > MaxBankQrBytes)
+        {
+            throw new InvalidOperationException("Ảnh QR quá lớn. Giới hạn 2MB.");
+        }
+
+        if (!AllowedBankQrContentTypes.Contains(contentType))
+        {
+            throw new InvalidOperationException("Chỉ nhận ảnh QR dạng JPG, PNG hoặc WEBP.");
+        }
+
+        using var connection = DbContext.CreateConnection();
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE Teachers SET BankQrImage = @image, BankQrContentType = @type WHERE Id = @id;";
+        command.Parameters.AddWithValue("@image", content);
+        command.Parameters.AddWithValue("@type", contentType);
+        command.Parameters.AddWithValue("@id", teacherId);
+        if (command.ExecuteNonQuery() == 0)
+        {
+            throw new InvalidOperationException("Không tìm thấy giáo viên.");
+        }
+    }
+
+    public void RemoveBankQr(int teacherId)
+    {
+        using var connection = DbContext.CreateConnection();
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE Teachers SET BankQrImage = NULL, BankQrContentType = NULL WHERE Id = @id;";
+        command.Parameters.AddWithValue("@id", teacherId);
+        command.ExecuteNonQuery();
     }
 
     public TeacherAccountInfo? GetAccountInfo(int teacherId)
@@ -301,6 +370,14 @@ WHERE LOWER(TRIM(FullName)) = LOWER(TRIM(@name));";
         command.Parameters.Add(parameter);
         return Convert.ToInt32(command.ExecuteScalar()) > 0;
     }
+}
+
+public class TeacherBankQr
+{
+    public byte[] Content { get; set; } = Array.Empty<byte>();
+    public string ContentType { get; set; } = "image/png";
+
+    public string ToDataUrl() => $"data:{ContentType};base64,{Convert.ToBase64String(Content)}";
 }
 
 public class TeacherAccountInfo
