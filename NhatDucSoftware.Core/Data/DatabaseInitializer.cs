@@ -156,6 +156,14 @@ CREATE TABLE IF NOT EXISTS AppSettings (
         using var savedAt = connection.CreateCommand();
         savedAt.CommandText = NhatDucSoftware.Core.Services.HomeworkSql.AddWorkTextSavedAtColumn;
         savedAt.ExecuteNonQuery();
+
+        using var stamp = connection.CreateCommand();
+        stamp.CommandText = NhatDucSoftware.Core.Services.HomeworkSql.StampUngradedLegacyWorkText;
+        var stampedAt = stamp.CreateParameter();
+        stampedAt.ParameterName = "@savedAt";
+        stampedAt.Value = DateTime.UtcNow.ToString("o");
+        stamp.Parameters.Add(stampedAt);
+        stamp.ExecuteNonQuery();
     }
 
     private static void MigrateHomeworkTables(System.Data.Common.DbConnection connection)

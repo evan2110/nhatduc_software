@@ -993,6 +993,12 @@ else
         }
 
         var shortComment = string.IsNullOrWhiteSpace(_comment) ? null : _comment.Trim();
+        if (!HomeworkGradingRules.CanSaveGrade(score, shortComment, _report, out var saveError))
+        {
+            ShowError(saveError);
+            return;
+        }
+
         var studentName = _rows.FirstOrDefault(r => r.StudentId == _selectedStudentId)?.StudentName ?? "";
         try
         {

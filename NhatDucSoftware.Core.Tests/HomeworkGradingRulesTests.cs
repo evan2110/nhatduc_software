@@ -15,6 +15,16 @@ public class HomeworkGradingRulesTests
     }
 
     [Fact]
+    public void CanSaveGrade_RequiresAScoreWhenThereIsAComment()
+    {
+        Assert.False(HomeworkGradingRules.CanSaveGrade(null, "Tốt lắm", "", out var error));
+        Assert.Equal(HomeworkGradingRules.ScoreRequiredMessage, error);
+        Assert.False(HomeworkGradingRules.CanSaveGrade(null, null, "PHIẾU CHẤM", out _));
+        Assert.True(HomeworkGradingRules.CanSaveGrade(8m, "Tốt lắm", "PHIẾU CHẤM", out _));
+        Assert.True(HomeworkGradingRules.CanSaveGrade(null, "  ", "", out _));
+    }
+
+    [Fact]
     public void CanAccess_RejectsAnotherClassOrStudent()
     {
         Assert.False(HomeworkGradingRules.CanAccess(false, true, out var classError));

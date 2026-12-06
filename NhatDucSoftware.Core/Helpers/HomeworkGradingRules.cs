@@ -34,6 +34,21 @@ public static class HomeworkGradingRules
         return true;
     }
 
+    public const string ScoreRequiredMessage = "Hãy nhập điểm trước khi lưu nhận xét hoặc phiếu chấm.";
+
+    // A grade with a comment or report but no score looks finished to the teacher yet counts as ungraded everywhere else.
+    public static bool CanSaveGrade(decimal? score, string? shortComment, string? reportText, out string error)
+    {
+        if (score is null && (!string.IsNullOrWhiteSpace(shortComment) || !string.IsNullOrWhiteSpace(reportText)))
+        {
+            error = ScoreRequiredMessage;
+            return false;
+        }
+
+        error = "";
+        return true;
+    }
+
     public static bool CanAccess(bool teachesClass, bool studentInClass, out string error)
     {
         if (!teachesClass)

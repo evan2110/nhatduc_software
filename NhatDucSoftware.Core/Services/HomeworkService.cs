@@ -392,6 +392,11 @@ public class HomeworkService
             throw new InvalidOperationException(gradeError);
         }
 
+        if (!HomeworkGradingRules.CanSaveGrade(score, shortComment, reportText, out var saveError))
+        {
+            throw new InvalidOperationException(saveError);
+        }
+
         var gradedAt = DateTime.UtcNow.ToString("o");
 
         if (assignment.Kind == HomeworkKind.Speaking)
