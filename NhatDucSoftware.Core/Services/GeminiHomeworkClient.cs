@@ -8,8 +8,23 @@ namespace NhatDucSoftware.Core.Services;
 
 public static class GeminiHomeworkRequest
 {
-    public static string Endpoint(string model) =>
-        $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent";
+    public const string DefaultBaseUrl = "https://generativelanguage.googleapis.com";
+    // Sent to the proxy (GEMINI_BASE_URL) so it only forwards this app's requests.
+    public const string ProxySecretHeader = "x-proxy-secret";
+
+    public static string Endpoint(string model) => Endpoint(DefaultBaseUrl, model);
+
+    public static string Endpoint(string? baseUrl, string model) =>
+        $"{BaseUrl(baseUrl)}/v1beta/models/{model}:generateContent";
+
+    // GEMINI_BASE_URL lets requests go through a proxy when Google refuses the server's location.
+    public static string BaseUrl(string? configured)
+    {
+        var value = (configured ?? "").Trim().TrimEnd('/');
+        return Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps
+            ? value
+            : DefaultBaseUrl;
+    }
 }
 
 public sealed class GeminiHomeworkClient
@@ -17,14 +32,36 @@ public sealed class GeminiHomeworkClient
     private readonly HttpClient _http;
     private readonly string _apiKey;
     private readonly string _model;
+    private readonly string _baseUrl;
+    private readonly string? _proxySecret;
     private readonly ILogger<GeminiHomeworkClient>? _logger;
 
-    public GeminiHomeworkClient(HttpClient http, string apiKey, string model, ILogger<GeminiHomeworkClient>? logger = null)
+    public GeminiHomeworkClient(
+        HttpClient http,
+        string apiKey,
+        string model,
+        ILogger<GeminiHomeworkClient>? logger = null,
+        string? baseUrl = null,
+        string? proxySecret = null)
     {
         _logger = logger;
         _http = http;
         _apiKey = apiKey;
         _model = string.IsNullOrWhiteSpace(model) ? "gemini-2.5-flash" : model;
+        _baseUrl = GeminiHomeworkRequest.BaseUrl(baseUrl);
+        _proxySecret = string.IsNullOrWhiteSpace(proxySecret) ? null : proxySecret.Trim();
+    }
+
+    private HttpRequestMessage NewRequest(HttpMethod method, string url)
+    {
+        var request = new HttpRequestMessage(method, url);
+        request.Headers.Add("x-goog-api-key", _apiKey);
+        if (_proxySecret is not null)
+        {
+            request.Headers.Add(GeminiHomeworkRequest.ProxySecretHeader, _proxySecret);
+        }
+
+        return request;
     }
 
     public async Task<GeminiGradeDraft> GradeAsync(
@@ -81,8 +118,7 @@ public sealed class GeminiHomeworkClient
             }
 
             var body = JsonSerializer.Serialize(new { contents = new[] { new { parts } } });
-            using var request = new HttpRequestMessage(HttpMethod.Post, GeminiHomeworkRequest.Endpoint(_model));
-            request.Headers.Add("x-goog-api-key", _apiKey);
+            using var request = NewRequest(HttpMethod.Post, GeminiHomeworkRequest.Endpoint(_baseUrl, _model));
             request.Content = new StringContent(body, Encoding.UTF8, "application/json");
             using var response = await _http.SendAsync(request, cancellationToken);
             var payload = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -156,8 +192,7 @@ public sealed class GeminiHomeworkClient
 
     private async Task<GeminiUploadedFile> UploadMediaAsync(byte[] media, string mime, CancellationToken cancellationToken)
     {
-        using var start = new HttpRequestMessage(HttpMethod.Post, "https://generativelanguage.googleapis.com/upload/v1beta/files");
-        start.Headers.Add("x-goog-api-key", _apiKey);
+        using var start = NewRequest(HttpMethod.Post, _baseUrl + "/upload/v1beta/files");
         start.Headers.Add("X-Goog-Upload-Protocol", "resumable");
         start.Headers.Add("X-Goog-Upload-Command", "start");
         start.Headers.Add("X-Goog-Upload-Header-Content-Length", media.Length.ToString());
@@ -177,7 +212,8 @@ public sealed class GeminiHomeworkClient
             throw new InvalidOperationException("Gemini không chấm được bài. Hãy thử lại.");
         }
 
-        using var upload = new HttpRequestMessage(HttpMethod.Post, uploadUrl);
+        // The proxy rewrites this URL to itself, so the upload also leaves from the proxy.
+        using var upload = NewRequest(HttpMethod.Post, uploadUrl);
         upload.Headers.Add("X-Goog-Upload-Offset", "0");
         upload.Headers.Add("X-Goog-Upload-Command", "upload, finalize");
         upload.Content = new ByteArrayContent(media);
@@ -224,8 +260,7 @@ public sealed class GeminiHomeworkClient
 
     private async Task<GeminiUploadedFile> GetMediaAsync(string name, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, "https://generativelanguage.googleapis.com/v1beta/" + name);
-        request.Headers.Add("x-goog-api-key", _apiKey);
+        using var request = NewRequest(HttpMethod.Get, _baseUrl + "/v1beta/" + name);
         using var response = await _http.SendAsync(request, cancellationToken);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         if (!response.IsSuccessStatusCode || !GeminiUploadedFile.TryRead(body, out var file))
@@ -239,8 +274,7 @@ public sealed class GeminiHomeworkClient
 
     private async Task DeleteMediaAsync(string name)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Delete, "https://generativelanguage.googleapis.com/v1beta/" + name);
-        request.Headers.Add("x-goog-api-key", _apiKey);
+        using var request = NewRequest(HttpMethod.Delete, _baseUrl + "/v1beta/" + name);
         using var response = await _http.SendAsync(request);
         if (!response.IsSuccessStatusCode)
         {

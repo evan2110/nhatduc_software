@@ -1,0 +1,10 @@
+name = "nhatduc-gemini-proxy"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+# Cho Worker gọi Google từ Mỹ, nơi Gemini API luôn được hỗ trợ.
+# Nếu wrangler báo lỗi ở mục này, xóa 2 dòng dưới rồi deploy lại.
+[placement]
+region = "aws:us-east-1"
+
+# Mã bí mật: chạy `npx wrangler secret put PROXY_SECRET` (không ghi vào file này).

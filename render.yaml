@@ -31,3 +31,8 @@ services:
         sync: false
       - key: NHATDUC_GMAIL_REFRESH_TOKEN
         sync: false
+      # Proxy Gemini qua Cloudflare Worker (xem cloudflare/gemini-proxy/README.md)
+      - key: GEMINI_BASE_URL
+        sync: false
+      - key: GEMINI_PROXY_SECRET
+        sync: false

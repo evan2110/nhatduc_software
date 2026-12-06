@@ -161,7 +161,14 @@ builder.Services.AddScoped(sp =>
     var model = Environment.GetEnvironmentVariable("GEMINI_MODEL")
         ?? config["Gemini:Model"]
         ?? "gemini-2.5-flash";
-    return new GeminiHomeworkClient(http, key, model, sp.GetService<ILogger<GeminiHomeworkClient>>());
+    // GEMINI_BASE_URL: proxy (cloudflare/gemini-proxy) used when Google refuses the Render server's location.
+    return new GeminiHomeworkClient(
+        http,
+        key,
+        model,
+        sp.GetService<ILogger<GeminiHomeworkClient>>(),
+        Environment.GetEnvironmentVariable("GEMINI_BASE_URL"),
+        Environment.GetEnvironmentVariable("GEMINI_PROXY_SECRET"));
 });
 builder.Services.AddScoped(sp =>
 {
