@@ -75,8 +75,15 @@ else
                                     <button class="btn btn-primary btn-sm"
                                             @onclick:stopPropagation="true"
                                             @onclick="() => OpenPayrollEmailPreview(row)">
-                                        @(row.LastEmail is null ? "Gửi mail công" : "Gửi lại")
+                                        @(row.IsEmailSent ? "Gửi lại" : "Gửi mail công")
                                     </button>
+                                    @if (row.LastEmail is null && row.IsEmailSent)
+                                    {
+                                        @* Tháng trước khi có lịch sử gửi mail: chỉ đánh dấu đã gửi, không có nội dung để xem lại. *@
+                                        <span class="payroll-mail-sent" title="Đã gửi mail công">
+                                            <span class="payroll-mail-check" aria-label="Đã gửi">✓</span>
+                                        </span>
+                                    }
                                     @if (row.LastEmail is { } lastEmail)
                                     {
                                         <span class="payroll-mail-sent"
@@ -783,17 +790,33 @@ else
         var shiftCounts = TimesheetService.GetTotalShiftsInMonthForTeachers(_year, _month, teacherIds);
         var payByTeacher = TimesheetService.CalculateMonthlyPayForTeachers(_year, _month, teacherIds);
         var emailLogs = LoadLatestEmailLogs();
+        var isLegacyPeriod = IsBeforeEmailLogTracking(_year, _month);
 
-        _payrollRows = _teachers.Select(t => new PayrollRow
+        _payrollRows = _teachers.Select(t =>
         {
-            TeacherId = t.Id,
-            Name = t.FullName,
-            Email = t.Email,
-            TotalShifts = shiftCounts.GetValueOrDefault(t.Id),
-            Pay = payByTeacher.GetValueOrDefault(t.Id),
-            LastEmail = emailLogs.GetValueOrDefault(t.Id)
+            var totalShifts = shiftCounts.GetValueOrDefault(t.Id);
+            var lastEmail = emailLogs.GetValueOrDefault(t.Id);
+            return new PayrollRow
+            {
+                TeacherId = t.Id,
+                Name = t.FullName,
+                Email = t.Email,
+                TotalShifts = totalShifts,
+                Pay = payByTeacher.GetValueOrDefault(t.Id),
+                LastEmail = lastEmail,
+                // Trước 12/2026 chưa lưu lịch sử gửi mail, nhưng mọi GV có ca đều đã được gửi.
+                IsEmailSent = lastEmail is not null || (isLegacyPeriod && totalShifts > 0)
+            };
         }).ToList();
     }
+
+    /// <summary>Tháng bắt đầu lưu lịch sử gửi mail công (12/2026).</summary>
+    private const int EmailLogTrackingStartYear = 2026;
+    private const int EmailLogTrackingStartMonth = 12;
+
+    private static bool IsBeforeEmailLogTracking(int year, int month) =>
+        year < EmailLogTrackingStartYear
+        || (year == EmailLogTrackingStartYear && month < EmailLogTrackingStartMonth);
 
     private Dictionary<int, TeacherPayrollEmailLog> LoadLatestEmailLogs()
     {
@@ -1473,6 +1496,7 @@ else
         public int TotalShifts { get; set; }
         public decimal Pay { get; set; }
         public TeacherPayrollEmailLog? LastEmail { get; set; }
+        public bool IsEmailSent { get; set; }
     }
 
     private class TimesheetDetailRow
