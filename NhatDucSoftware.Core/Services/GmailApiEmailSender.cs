@@ -48,7 +48,8 @@ public static class GmailApiEmailSender
                && !string.IsNullOrWhiteSpace(config.RefreshToken);
     }
 
-    public static async Task SendAsync(
+    /// <summary>Gửi mail qua Gmail API; trả về Gmail message id (nếu có).</summary>
+    public static async Task<string?> SendAsync(
         MimeMessage message,
         GmailApiConfig config,
         CancellationToken cancellationToken = default)
@@ -69,7 +70,15 @@ public static class GmailApiEmailSender
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         if (response.IsSuccessStatusCode)
         {
-            return;
+            try
+            {
+                using var json = JsonDocument.Parse(body);
+                return json.RootElement.TryGetProperty("id", out var idElement) ? idElement.GetString() : null;
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
         }
 
         throw new InvalidOperationException(TranslateGmailApiError(response.StatusCode, body));

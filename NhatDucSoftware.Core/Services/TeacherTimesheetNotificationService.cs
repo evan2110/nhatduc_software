@@ -6,6 +6,7 @@ using System.Text;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using MimeKit;
+using NhatDucSoftware.Core.Data;
 using NhatDucSoftware.Core.Helpers;
 using NhatDucSoftware.Core.Models;
 
@@ -85,6 +86,7 @@ public class TeacherTimesheetNotificationService
     public async Task<(bool Success, string ErrorMessage)> TrySendPayrollEmailAsync(
         Teacher teacher,
         TeacherPayrollEmailData payroll,
+        string? sentByUsername = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(teacher.Email))
@@ -101,12 +103,146 @@ public class TeacherTimesheetNotificationService
         {
             var attachment = BuildPayrollAttachment(teacher, payroll.Year, payroll.Month);
             var message = BuildPayrollMessage(teacher, payroll, config, attachment.FileName, attachment.Bytes);
-            await SendMessageAsync(message, config, cancellationToken);
+            var gmailMessageId = await SendMessageAsync(message, config, cancellationToken);
+            TryLogPayrollEmail(new TeacherPayrollEmailLog
+            {
+                TeacherId = teacher.Id,
+                Year = payroll.Year,
+                Month = payroll.Month,
+                FromEmail = config.FromEmail,
+                ToEmail = teacher.Email!.Trim(),
+                Subject = message.Subject ?? string.Empty,
+                HtmlBody = message.HtmlBody ?? BuildPayrollEmailHtml(teacher, payroll),
+                AttachmentFileName = attachment.Bytes.Length > 0 ? attachment.FileName : null,
+                MessageId = message.MessageId,
+                GmailMessageId = gmailMessageId,
+                TotalShifts = payroll.TotalShifts,
+                TotalPay = payroll.TotalPay,
+                SentByUsername = sentByUsername,
+                SentAt = DateTime.UtcNow
+            });
             return (true, string.Empty);
         }
         catch (Exception ex)
         {
             return (false, $"Gửi phiếu lương thất bại: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Lần gửi phiếu lương gần nhất của từng giáo viên trong tháng (key = TeacherId).
+    /// </summary>
+    public Dictionary<int, TeacherPayrollEmailLog> GetLatestPayrollEmailLogs(int year, int month)
+    {
+        var result = new Dictionary<int, TeacherPayrollEmailLog>();
+        using var connection = DbContext.CreateConnection();
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = $@"
+SELECT DISTINCT ON (TeacherId) {PayrollEmailLogColumns}
+FROM TeacherPayrollEmailLogs
+WHERE Year = @year AND Month = @month
+ORDER BY TeacherId, SentAt DESC, Id DESC;";
+        command.Parameters.AddWithValue("@year", year);
+        command.Parameters.AddWithValue("@month", month);
+
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            var log = ReadPayrollEmailLog(reader);
+            result[log.TeacherId] = log;
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Toàn bộ lịch sử gửi phiếu lương của giáo viên trong tháng, mới nhất trước.
+    /// </summary>
+    public List<TeacherPayrollEmailLog> GetPayrollEmailLogHistory(int teacherId, int year, int month)
+    {
+        var result = new List<TeacherPayrollEmailLog>();
+        using var connection = DbContext.CreateConnection();
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = $@"
+SELECT {PayrollEmailLogColumns}
+FROM TeacherPayrollEmailLogs
+WHERE TeacherId = @teacherId AND Year = @year AND Month = @month
+ORDER BY SentAt DESC, Id DESC;";
+        command.Parameters.AddWithValue("@teacherId", teacherId);
+        command.Parameters.AddWithValue("@year", year);
+        command.Parameters.AddWithValue("@month", month);
+
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            result.Add(ReadPayrollEmailLog(reader));
+        }
+
+        return result;
+    }
+
+    private const string PayrollEmailLogColumns =
+        "Id, TeacherId, Year, Month, FromEmail, ToEmail, Subject, HtmlBody, AttachmentFileName, MessageId, GmailMessageId, TotalShifts, TotalPay, SentByUsername, SentAt";
+
+    private static TeacherPayrollEmailLog ReadPayrollEmailLog(System.Data.Common.DbDataReader reader) =>
+        new()
+        {
+            Id = reader.GetInt64(0),
+            TeacherId = Convert.ToInt32(reader.GetValue(1)),
+            Year = reader.GetInt32(2),
+            Month = reader.GetInt32(3),
+            FromEmail = reader.IsDBNull(4) ? null : reader.GetString(4),
+            ToEmail = reader.GetString(5),
+            Subject = reader.GetString(6),
+            HtmlBody = reader.GetString(7),
+            AttachmentFileName = reader.IsDBNull(8) ? null : reader.GetString(8),
+            MessageId = reader.IsDBNull(9) ? null : reader.GetString(9),
+            GmailMessageId = reader.IsDBNull(10) ? null : reader.GetString(10),
+            TotalShifts = reader.GetInt32(11),
+            TotalPay = Convert.ToDecimal(reader.GetValue(12)),
+            SentByUsername = reader.IsDBNull(13) ? null : reader.GetString(13),
+            SentAt = DateTime.Parse(reader.GetString(14), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal)
+        };
+
+    /// <summary>
+    /// Lưu lịch sử gửi; lỗi ghi log không được làm hỏng kết quả gửi mail (mail đã đi rồi).
+    /// </summary>
+    private static void TryLogPayrollEmail(TeacherPayrollEmailLog log)
+    {
+        try
+        {
+            using var connection = DbContext.CreateConnection();
+            connection.Open();
+
+            using var command = connection.CreateCommand();
+            command.CommandText = @"
+INSERT INTO TeacherPayrollEmailLogs
+    (TeacherId, Year, Month, FromEmail, ToEmail, Subject, HtmlBody, AttachmentFileName, MessageId, GmailMessageId, TotalShifts, TotalPay, SentByUsername, SentAt)
+VALUES
+    (@teacherId, @year, @month, @fromEmail, @toEmail, @subject, @htmlBody, @attachmentFileName, @messageId, @gmailMessageId, @totalShifts, @totalPay, @sentByUsername, @sentAt);";
+            command.Parameters.AddWithValue("@teacherId", log.TeacherId);
+            command.Parameters.AddWithValue("@year", log.Year);
+            command.Parameters.AddWithValue("@month", log.Month);
+            command.Parameters.AddWithValue("@fromEmail", (object?)log.FromEmail ?? DBNull.Value);
+            command.Parameters.AddWithValue("@toEmail", log.ToEmail);
+            command.Parameters.AddWithValue("@subject", log.Subject);
+            command.Parameters.AddWithValue("@htmlBody", log.HtmlBody);
+            command.Parameters.AddWithValue("@attachmentFileName", (object?)log.AttachmentFileName ?? DBNull.Value);
+            command.Parameters.AddWithValue("@messageId", (object?)log.MessageId ?? DBNull.Value);
+            command.Parameters.AddWithValue("@gmailMessageId", (object?)log.GmailMessageId ?? DBNull.Value);
+            command.Parameters.AddWithValue("@totalShifts", log.TotalShifts);
+            command.Parameters.AddWithValue("@totalPay", log.TotalPay);
+            command.Parameters.AddWithValue("@sentByUsername", (object?)log.SentByUsername ?? DBNull.Value);
+            command.Parameters.AddWithValue("@sentAt", log.SentAt.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture));
+            command.ExecuteNonQuery();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[PayrollEmailLog] Không lưu được lịch sử gửi mail: {ex.Message}");
         }
     }
 
@@ -229,23 +365,22 @@ public class TeacherTimesheetNotificationService
         return message;
     }
 
-    private static async Task SendMessageAsync(
+    /// <summary>Gửi mail; trả về Gmail message id khi gửi qua Gmail API, null khi gửi qua SMTP.</summary>
+    private static async Task<string?> SendMessageAsync(
         MimeMessage message,
         EmailConfig config,
         CancellationToken cancellationToken = default)
     {
         if (GmailApiEmailSender.ShouldPreferGmailApi() && GmailApiEmailSender.TryReadConfig(out var gmailConfig))
         {
-            await GmailApiEmailSender.SendAsync(message, gmailConfig, cancellationToken);
-            return;
+            return await GmailApiEmailSender.SendAsync(message, gmailConfig, cancellationToken);
         }
 
         if (!config.HasSmtp)
         {
             if (GmailApiEmailSender.TryReadConfig(out gmailConfig))
             {
-                await GmailApiEmailSender.SendAsync(message, gmailConfig, cancellationToken);
-                return;
+                return await GmailApiEmailSender.SendAsync(message, gmailConfig, cancellationToken);
             }
 
             throw new InvalidOperationException(BuildMissingEmailConfigMessage());
@@ -258,10 +393,12 @@ public class TeacherTimesheetNotificationService
             {
                 throw new InvalidOperationException("Không thể kết nối SMTP.");
             }
+
+            return null;
         }
         catch (Exception ex) when (GmailApiEmailSender.IsSmtpBlockedError(ex) && GmailApiEmailSender.TryReadConfig(out gmailConfig))
         {
-            await GmailApiEmailSender.SendAsync(message, gmailConfig, cancellationToken);
+            return await GmailApiEmailSender.SendAsync(message, gmailConfig, cancellationToken);
         }
     }
 
@@ -590,6 +727,53 @@ public sealed class TeacherPayrollEmailData
     public int TotalShifts { get; set; }
     public decimal TotalPay { get; set; }
     public List<string> AdjustmentNotes { get; set; } = new();
+}
+
+public sealed class TeacherPayrollEmailLog
+{
+    public long Id { get; set; }
+    public int TeacherId { get; set; }
+    public int Year { get; set; }
+    public int Month { get; set; }
+    public string? FromEmail { get; set; }
+    public string ToEmail { get; set; } = string.Empty;
+    public string Subject { get; set; } = string.Empty;
+    public string HtmlBody { get; set; } = string.Empty;
+    public string? AttachmentFileName { get; set; }
+    /// <summary>Header Message-ID (RFC 822) — dùng để tìm mail trong Gmail.</summary>
+    public string? MessageId { get; set; }
+    /// <summary>Id nội bộ Gmail, chỉ có khi gửi qua Gmail API.</summary>
+    public string? GmailMessageId { get; set; }
+    public int TotalShifts { get; set; }
+    public decimal TotalPay { get; set; }
+    public string? SentByUsername { get; set; }
+    /// <summary>Thời điểm gửi (UTC).</summary>
+    public DateTime SentAt { get; set; }
+
+    /// <summary>
+    /// Link mở đúng mail trong hộp thư "Đã gửi" của tài khoản gửi.
+    /// Gửi qua Gmail API → mở thẳng theo id; gửi qua SMTP → tìm theo Message-ID.
+    /// </summary>
+    public string GmailUrl
+    {
+        get
+        {
+            var baseUrl = string.IsNullOrWhiteSpace(FromEmail)
+                ? "https://mail.google.com/mail/u/0/"
+                : $"https://mail.google.com/mail/?authuser={Uri.EscapeDataString(FromEmail.Trim())}";
+            if (!string.IsNullOrWhiteSpace(GmailMessageId))
+            {
+                return $"{baseUrl}#sent/{Uri.EscapeDataString(GmailMessageId)}";
+            }
+
+            if (!string.IsNullOrWhiteSpace(MessageId))
+            {
+                return $"{baseUrl}#search/{Uri.EscapeDataString("rfc822msgid:" + MessageId.Trim('<', '>'))}";
+            }
+
+            return $"{baseUrl}#search/{Uri.EscapeDataString($"to:{ToEmail} subject:\"{Subject}\"")}";
+        }
+    }
 }
 
 public sealed class TeacherPayrollEmailPreview

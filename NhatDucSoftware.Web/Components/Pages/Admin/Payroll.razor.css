@@ -110,3 +110,39 @@
 .payroll-preview-download {
     align-self: flex-start;
 }
+
+.payroll-preview-footer > a.btn {
+    align-self: flex-start;
+}
+
+.payroll-mail-sent {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+}
+
+.payroll-mail-check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.35rem;
+    height: 1.35rem;
+    border-radius: 50%;
+    background: #16a34a;
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.payroll-mail-link {
+    color: #15803d;
+    font-size: 0.85rem;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.payroll-mail-link:hover {
+    color: #166534;
+}

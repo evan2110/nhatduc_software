@@ -75,8 +75,21 @@ else
                                     <button class="btn btn-primary btn-sm"
                                             @onclick:stopPropagation="true"
                                             @onclick="() => OpenPayrollEmailPreview(row)">
-                                        Gửi mail công
+                                        @(row.LastEmail is null ? "Gửi mail công" : "Gửi lại")
                                     </button>
+                                    @if (row.LastEmail is { } lastEmail)
+                                    {
+                                        <span class="payroll-mail-sent"
+                                              title="Đã gửi lúc @FormatSentAt(lastEmail.SentAt) đến @lastEmail.ToEmail">
+                                            <span class="payroll-mail-check" aria-label="Đã gửi">✓</span>
+                                            <a href="javascript:void(0)"
+                                               class="payroll-mail-link"
+                                               @onclick:stopPropagation="true"
+                                               @onclick="() => OpenSentEmailViewer(row)">
+                                                Xem mail đã gửi
+                                            </a>
+                                        </span>
+                                    }
                                 </div>
                             </td>
                         </tr>
@@ -597,6 +610,58 @@ else
             </div>
         </div>
     }
+
+    @if (_showSentEmailViewer && _sentEmailSelected is { } sentEmail)
+    {
+        <div class="modal-backdrop" @onclick="CloseSentEmailViewer">
+            <div class="modal-content modal-lg" @onclick:stopPropagation="true">
+                <h3><span class="payroll-mail-check">✓</span> Mail đã gửi - @_sentEmailTeacherName</h3>
+
+                @if (_sentEmailHistory.Count > 1)
+                {
+                    <div class="form-group">
+                        <label>Lần gửi (@_sentEmailHistory.Count lần trong tháng @_month.ToString("D2")/@_year)</label>
+                        <select @bind="_sentEmailSelectedId">
+                            @foreach (var item in _sentEmailHistory)
+                            {
+                                <option value="@item.Id">@FormatSentAt(item.SentAt)@(string.IsNullOrEmpty(item.SentByUsername) ? "" : $" - {item.SentByUsername}")</option>
+                            }
+                        </select>
+                    </div>
+                }
+
+                <p class="text-muted">
+                    <strong>Thời gian gửi:</strong> @FormatSentAt(sentEmail.SentAt)
+                    @if (!string.IsNullOrEmpty(sentEmail.SentByUsername))
+                    {
+                        <span> · <strong>Người gửi:</strong> @sentEmail.SentByUsername</span>
+                    }
+                    <br />
+                    @if (!string.IsNullOrEmpty(sentEmail.FromEmail))
+                    {
+                        <strong>Từ:</strong> @sentEmail.FromEmail<br />
+                    }
+                    <strong>Đến:</strong> @sentEmail.ToEmail<br />
+                    <strong>Tiêu đề:</strong> @sentEmail.Subject<br />
+                    <strong>Số ca / Lương lúc gửi:</strong> @sentEmail.TotalShifts ca · @MoneyHelper.FormatCurrency(sentEmail.TotalPay)<br />
+                    <strong>File đính kèm:</strong> @(string.IsNullOrEmpty(sentEmail.AttachmentFileName) ? "-" : sentEmail.AttachmentFileName)
+                </p>
+
+                <div class="email-preview-frame">
+                    @((MarkupString)sentEmail.HtmlBody)
+                </div>
+
+                <div class="payroll-preview-footer">
+                    <a class="btn btn-success btn-sm" href="@sentEmail.GmailUrl" target="_blank" rel="noopener">
+                        Mở trong Gmail
+                    </a>
+                    <div class="payroll-preview-actions">
+                        <button class="btn btn-secondary" @onclick="CloseSentEmailViewer">Đóng</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
 }
 
 @code {
@@ -717,6 +782,7 @@ else
         var teacherIds = _teachers.Select(t => t.Id).ToList();
         var shiftCounts = TimesheetService.GetTotalShiftsInMonthForTeachers(_year, _month, teacherIds);
         var payByTeacher = TimesheetService.CalculateMonthlyPayForTeachers(_year, _month, teacherIds);
+        var emailLogs = LoadLatestEmailLogs();
 
         _payrollRows = _teachers.Select(t => new PayrollRow
         {
@@ -724,8 +790,64 @@ else
             Name = t.FullName,
             Email = t.Email,
             TotalShifts = shiftCounts.GetValueOrDefault(t.Id),
-            Pay = payByTeacher.GetValueOrDefault(t.Id)
+            Pay = payByTeacher.GetValueOrDefault(t.Id),
+            LastEmail = emailLogs.GetValueOrDefault(t.Id)
         }).ToList();
+    }
+
+    private Dictionary<int, TeacherPayrollEmailLog> LoadLatestEmailLogs()
+    {
+        try
+        {
+            return PayrollEmailService.GetLatestPayrollEmailLogs(_year, _month);
+        }
+        catch (Exception ex)
+        {
+            // Không để lỗi đọc lịch sử mail làm hỏng cả trang ngày công.
+            Console.Error.WriteLine($"[Payroll] Không đọc được lịch sử gửi mail: {ex.Message}");
+            return new();
+        }
+    }
+
+    private static string FormatSentAt(DateTime sentAtUtc) =>
+        VietnamDate.FromUtc(sentAtUtc).ToString("dd/MM/yyyy HH:mm");
+
+    private bool _showSentEmailViewer;
+    private string _sentEmailTeacherName = "";
+    private List<TeacherPayrollEmailLog> _sentEmailHistory = new();
+    private long _sentEmailSelectedId;
+
+    private TeacherPayrollEmailLog? _sentEmailSelected =>
+        _sentEmailHistory.FirstOrDefault(l => l.Id == _sentEmailSelectedId) ?? _sentEmailHistory.FirstOrDefault();
+
+    private void OpenSentEmailViewer(PayrollRow row)
+    {
+        try
+        {
+            _sentEmailHistory = PayrollEmailService.GetPayrollEmailLogHistory(row.TeacherId, _year, _month);
+        }
+        catch (Exception ex)
+        {
+            _message = $"Không đọc được mail đã gửi: {ex.Message}";
+            return;
+        }
+
+        if (_sentEmailHistory.Count == 0)
+        {
+            _message = "Không tìm thấy mail đã gửi.";
+            return;
+        }
+
+        _sentEmailTeacherName = row.Name;
+        _sentEmailSelectedId = _sentEmailHistory[0].Id;
+        _showSentEmailViewer = true;
+    }
+
+    private void CloseSentEmailViewer()
+    {
+        _showSentEmailViewer = false;
+        _sentEmailHistory = new();
+        _sentEmailTeacherName = "";
     }
 
     private TeacherPayrollEmailData BuildPayrollEmailData(PayrollRow row) =>
@@ -811,11 +933,13 @@ else
         {
             var payroll = BuildPayrollEmailData(_payrollEmailPreviewRow);
 
-            var result = await PayrollEmailService.TrySendPayrollEmailAsync(_payrollEmailPreviewTeacher, payroll);
+            var result = await PayrollEmailService.TrySendPayrollEmailAsync(
+                _payrollEmailPreviewTeacher, payroll, Session.CurrentUser?.Username);
             if (result.Success)
             {
                 _message = $"Đã gửi phiếu lương và file điểm danh tháng {_month:D2}/{_year} đến {_payrollEmailPreviewTeacher.Email}.";
                 ClosePayrollEmailPreview();
+                LoadPayroll();
             }
             else
             {
@@ -1348,6 +1472,7 @@ else
         public string? Email { get; set; }
         public int TotalShifts { get; set; }
         public decimal Pay { get; set; }
+        public TeacherPayrollEmailLog? LastEmail { get; set; }
     }
 
     private class TimesheetDetailRow

@@ -66,6 +66,7 @@ CREATE TABLE IF NOT EXISTS AppSettings (
         MigrateTeacherRoleColumns(connection);
         MigrateTimesheetWorkPlaceColumn(connection);
         MigrateTeacherPayAdjustmentsTable(connection);
+        MigrateTeacherPayrollEmailLogsTable(connection);
         MigrateStudentTuitionDiscountsTable(connection);
         MigrateDataProtectionKeysTable(connection);
         MigrateExpensesTable(connection);
@@ -357,6 +358,32 @@ CREATE TABLE IF NOT EXISTS TeacherPayAdjustments (
     CreatedByUsername TEXT NOT NULL,
     CreatedAt TEXT NOT NULL
 );";
+        createTable.ExecuteNonQuery();
+    }
+
+    private static void MigrateTeacherPayrollEmailLogsTable(System.Data.Common.DbConnection connection)
+    {
+        using var createTable = connection.CreateCommand();
+        createTable.CommandText = @"
+CREATE TABLE IF NOT EXISTS TeacherPayrollEmailLogs (
+    Id BIGSERIAL PRIMARY KEY,
+    TeacherId BIGINT NOT NULL,
+    Year INTEGER NOT NULL,
+    Month INTEGER NOT NULL,
+    FromEmail TEXT NULL,
+    ToEmail TEXT NOT NULL,
+    Subject TEXT NOT NULL,
+    HtmlBody TEXT NOT NULL,
+    AttachmentFileName TEXT NULL,
+    MessageId TEXT NULL,
+    GmailMessageId TEXT NULL,
+    TotalShifts INTEGER NOT NULL DEFAULT 0,
+    TotalPay NUMERIC(18,2) NOT NULL DEFAULT 0,
+    SentByUsername TEXT NULL,
+    SentAt TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS IX_TeacherPayrollEmailLogs_Period
+    ON TeacherPayrollEmailLogs (Year, Month, TeacherId);";
         createTable.ExecuteNonQuery();
     }
 
