@@ -9,6 +9,7 @@ public static class ZaloHomeworkAutoGrade
     public const string EmptyAnswer = "Hãy gửi đáp án ở dòng bên dưới tên học viên và tên bài.";
     public const string SpeakingNeedsTeacher = "Bài nói nộp video trên link bài tập.";
     public const string Failed = "Chưa chấm được bài. Hãy thử lại.";
+    public const string GradeLater = "Đã lưu bài làm. Hệ thống đang chấm lại và sẽ gửi phiếu vào nhóm.";
 
     public static async Task<string?> TryReplyAsync(
         string? messageText,
@@ -58,7 +59,16 @@ public static class ZaloHomeworkAutoGrade
                 return gradeError;
             }
 
-            return await GradeWrittenAsync(target, reply.Answer, homework, gemini, drive, siteOrigin, logger);
+            try
+            {
+                return await GradeWrittenAsync(target, reply.Answer, homework, gemini, drive, siteOrigin, logger);
+            }
+            catch (Exception ex) when (ex is not InvalidOperationException || HomeworkAutoRetry.IsTransientGrade(ex))
+            {
+                // The answer is saved by now; HomeworkAutoGradeWorker grades it again and sends the slip.
+                logger.LogWarning(ex, "Chưa chấm được bài Zalo trong nhóm {ChatId}. Bài sẽ được tự chấm lại.", chatId);
+                return GradeLater;
+            }
         }
         catch (InvalidOperationException ex)
         {

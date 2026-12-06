@@ -6,6 +6,15 @@ public static class HomeworkKind
     public const string Speaking = "Speaking";
 }
 
+public sealed record HomeworkAutoGradeCandidate(
+    int AssignmentId,
+    int StudentId,
+    int TeacherId,
+    int ClassId,
+    string ClassName,
+    string StudentName,
+    string WorkText);
+
 public sealed class HomeworkAssignment
 {
     public int Id { get; set; }

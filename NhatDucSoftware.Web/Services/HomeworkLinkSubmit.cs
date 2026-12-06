@@ -12,6 +12,7 @@ public sealed class HomeworkLinkSubmit
     private readonly ZaloBotDirectory _bots;
     private readonly ZaloChatService _chats;
     private readonly ILogger<HomeworkLinkSubmit> _logger;
+    private readonly HomeworkAutoGradeWorker _worker;
 
     public HomeworkLinkSubmit(
         HomeworkService homework,
@@ -19,8 +20,10 @@ public sealed class HomeworkLinkSubmit
         GoogleDriveService drive,
         ZaloBotDirectory bots,
         ZaloChatService chats,
-        ILogger<HomeworkLinkSubmit> logger)
+        ILogger<HomeworkLinkSubmit> logger,
+        HomeworkAutoGradeWorker worker)
     {
+        _worker = worker;
         _homework = homework;
         _gemini = gemini;
         _drive = drive;
@@ -72,7 +75,7 @@ public sealed class HomeworkLinkSubmit
         if (!HomeworkGradingRules.CanGrade(assignment.Kind, assignment.AnswerKeyText, assignment.AnswerKeyDriveFileId, out _))
         {
             _homework.SaveWorkText(target.TeacherId, target.AssignmentId, target.StudentId, answer);
-            return "Đã nộp bài.";
+            return AwaitingAnswerKey;
         }
 
         string slip;
@@ -82,8 +85,9 @@ public sealed class HomeworkLinkSubmit
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Không chấm được bài nộp từ link {Token}.", token);
-            return "Đã lưu bài làm. Chưa chấm được.";
+            // The answer is saved; HomeworkAutoGradeWorker grades it again and sends the slip.
+            _logger.LogWarning(ex, "Không chấm được bài nộp từ link {Token}. Bài sẽ được tự chấm lại.", token);
+            return GradeLater;
         }
 
         var chatId = _chats.GetChatId(assignment.ClassId);
@@ -99,10 +103,14 @@ public sealed class HomeworkLinkSubmit
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Không gửi được phiếu bài nộp từ link vào nhóm Zalo.");
-            return "Đã nộp bài. Zalo chưa nhận được phiếu.";
+            _logger.LogWarning(ex, "Không gửi được phiếu bài nộp từ link vào nhóm Zalo. Phiếu sẽ được gửi lại.");
+            _worker.QueueSlip(assignment.ClassId, slip);
+            return "Đã nộp bài. Phiếu sẽ được gửi lại vào nhóm Zalo.";
         }
     }
+
+    public const string AwaitingAnswerKey = "Đã nộp bài. Bài sẽ được chấm tự động khi giáo viên có đáp án, phiếu sẽ gửi vào nhóm Zalo.";
+    public const string GradeLater = "Đã lưu bài làm. Hệ thống đang chấm lại và sẽ gửi phiếu vào nhóm Zalo.";
 
     public async Task<string> SubmitSpeaking(string? token, string? studentName, byte[]? media, string? fileName)
     {

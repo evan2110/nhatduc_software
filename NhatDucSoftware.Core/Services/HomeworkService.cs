@@ -263,7 +263,36 @@ public class HomeworkService
         command.Parameters.AddWithValue("@assignmentId", assignmentId);
         command.Parameters.AddWithValue("@studentId", studentId);
         command.Parameters.AddWithValue("@workText", string.IsNullOrWhiteSpace(workText) ? DBNull.Value : workText.Trim());
+        command.Parameters.AddWithValue("@savedAt", DateTime.UtcNow.ToString("o"));
         command.ExecuteNonQuery();
+    }
+
+    // Text work that still needs a Gemini grade. cutoffUtc leaves recent saves alone so a teacher or a running submit can grade them first.
+    public List<HomeworkAutoGradeCandidate> ListAutoGradeCandidates(DateTime cutoffUtc, DateTime legacySince, int limit)
+    {
+        using var connection = DbContext.CreateConnection();
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = HomeworkSql.ListAutoGradeCandidates;
+        command.Parameters.AddWithValue("@cutoff", cutoffUtc.ToUniversalTime().ToString("o"));
+        command.Parameters.AddWithValue("@legacySince", legacySince.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("@limit", limit);
+
+        var result = new List<HomeworkAutoGradeCandidate>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            result.Add(new HomeworkAutoGradeCandidate(
+                Convert.ToInt32(reader.GetValue(0), CultureInfo.InvariantCulture),
+                Convert.ToInt32(reader.GetValue(1), CultureInfo.InvariantCulture),
+                Convert.ToInt32(reader.GetValue(2), CultureInfo.InvariantCulture),
+                Convert.ToInt32(reader.GetValue(3), CultureInfo.InvariantCulture),
+                ReadString(reader, 4) ?? "",
+                ReadString(reader, 5) ?? "",
+                ReadString(reader, 6) ?? ""));
+        }
+
+        return result;
     }
 
     public void UpdateAnswerKeyText(int teacherId, int assignmentId, string? answerKeyText)

@@ -152,6 +152,10 @@ CREATE TABLE IF NOT EXISTS AppSettings (
         using var command = connection.CreateCommand();
         command.CommandText = "ALTER TABLE HomeworkSubmissions ADD COLUMN IF NOT EXISTS WorkText TEXT;";
         command.ExecuteNonQuery();
+
+        using var savedAt = connection.CreateCommand();
+        savedAt.CommandText = NhatDucSoftware.Core.Services.HomeworkSql.AddWorkTextSavedAtColumn;
+        savedAt.ExecuteNonQuery();
     }
 
     private static void MigrateHomeworkTables(System.Data.Common.DbConnection connection)
