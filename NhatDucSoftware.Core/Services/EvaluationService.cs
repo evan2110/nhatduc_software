@@ -1,5 +1,7 @@
 using System.Data.Common;
+using System.Globalization;
 using NhatDucSoftware.Core.Data;
+using NhatDucSoftware.Core.Models;
 
 namespace NhatDucSoftware.Core.Services;
 
@@ -14,8 +16,22 @@ public class EvaluationService
     {
         using var connection = DbContext.CreateConnection();
         connection.Open();
+        using var transaction = connection.BeginTransaction();
+
+        // Mỗi học viên / lớp / tháng chỉ giữ một đánh giá: xoá bản cũ (kể cả bản trùng từ trước) rồi ghi bản mới.
+        using (var clear = connection.CreateCommand())
+        {
+            clear.Transaction = transaction;
+            clear.CommandText = @"DELETE FROM StudentEvaluations
+WHERE StudentId = @studentId AND ClassId = @classId AND LEFT(CreatedAt::text, 7) = @yearMonth;";
+            clear.Parameters.AddWithValue("@studentId", studentId);
+            clear.Parameters.AddWithValue("@classId", classId);
+            clear.Parameters.AddWithValue("@yearMonth", $"{year}-{month:D2}");
+            clear.ExecuteNonQuery();
+        }
 
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = @"INSERT INTO StudentEvaluations(StudentId, ClassId, TeacherId, Score, Comment, CreatedAt)
 VALUES(@studentId, @classId, @teacherId, @score, @comment, @createdAt);";
         command.Parameters.AddWithValue("@studentId", studentId);
@@ -27,6 +43,7 @@ VALUES(@studentId, @classId, @teacherId, @score, @comment, @createdAt);";
         var createdAt = new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Utc);
         command.Parameters.AddWithValue("@createdAt", createdAt.ToString("o"));
         command.ExecuteNonQuery();
+        transaction.Commit();
     }
 
     public List<StudentEvaluationRow> GetByStudent(int studentId)
@@ -76,12 +93,16 @@ SELECT COALESCE(c.ClassName, ''),
        se.Score,
        se.Comment,
        se.CreatedAt
-FROM StudentEvaluations se
+FROM (
+    SELECT DISTINCT ON (x.ClassId) x.*
+    FROM StudentEvaluations x
+    WHERE x.StudentId = @studentId
+      AND LEFT(x.CreatedAt::text, 7) = @yearMonth
+    ORDER BY x.ClassId, x.CreatedAt DESC, x.Id DESC
+) se
 LEFT JOIN Classes c ON c.Id = se.ClassId
 LEFT JOIN Teachers t ON t.Id = se.TeacherId
-WHERE se.StudentId = @studentId
-  AND LEFT(se.CreatedAt::text, 7) = @yearMonth
-ORDER BY se.CreatedAt DESC;";
+ORDER BY c.ClassName ASC;";
 
         command.Parameters.AddWithValue("@studentId", studentId);
         command.Parameters.AddWithValue("@yearMonth", $"{year}-{month:D2}");
@@ -143,6 +164,42 @@ ORDER BY s.FullName ASC, s.Id ASC;";
                 NhanXet = ReadString(reader, 3),
                 GiaoVien = ReadString(reader, 4),
                 Ngay = reader.IsDBNull(5) ? "" : ReadDate(reader, 5)
+            });
+        }
+
+        return results;
+    }
+
+    // Điểm từng bài tập (giao trong tháng) của một học viên, mọi lớp đang học; bài chưa nộp/chưa chấm có Score = null.
+    public List<HomeworkMonthlyScore> GetHomeworkScoresByStudentInMonth(int studentId, int year, int month)
+    {
+        var results = new List<HomeworkMonthlyScore>();
+        if (studentId <= 0 || month is < 1 or > 12)
+        {
+            return results;
+        }
+
+        using var connection = DbContext.CreateConnection();
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = HomeworkSql.ListMonthlyScoresForStudent;
+        command.Parameters.AddWithValue("@studentId", studentId);
+        command.Parameters.AddWithValue("@yearMonth", $"{year}-{month:D2}");
+
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            var assignedOnText = ReadString(reader, 3);
+            results.Add(new HomeworkMonthlyScore
+            {
+                StudentId = Convert.ToInt32(reader.GetValue(0)),
+                AssignmentId = Convert.ToInt32(reader.GetValue(1)),
+                Title = ReadString(reader, 2),
+                AssignedOn = DateTime.TryParseExact(assignedOnText, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : default,
+                Score = reader.IsDBNull(4) ? null : Convert.ToDecimal(reader.GetValue(4), CultureInfo.InvariantCulture),
+                ClassId = Convert.ToInt32(reader.GetValue(5)),
+                ClassName = ReadString(reader, 6)
             });
         }
 

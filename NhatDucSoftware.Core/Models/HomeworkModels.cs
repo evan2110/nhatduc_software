@@ -53,6 +53,17 @@ public sealed class HomeworkSlipDetail
     public string ReportText { get; init; } = "";
 }
 
+public sealed class HomeworkMonthlyScore
+{
+    public int StudentId { get; init; }
+    public int AssignmentId { get; init; }
+    public int ClassId { get; init; }
+    public string ClassName { get; init; } = "";
+    public string Title { get; init; } = "";
+    public DateTime AssignedOn { get; init; }
+    public decimal? Score { get; init; }
+}
+
 public sealed class HomeworkSubmissionRow
 {
     public int StudentId { get; set; }

@@ -1260,6 +1260,24 @@ a.brand-link:hover,
     color: #64748b;
 }
 
+.hw-month-summary {
+    margin: 0.25rem 0 1rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #f8fafc;
+    font-size: 0.9rem;
+}
+
+.hw-month-summary ul {
+    margin: 0.4rem 0 0.6rem;
+    padding-left: 1.2rem;
+}
+
+.hw-month-summary .btn {
+    margin-left: 0.5rem;
+}
+
 .chart-bar-revenue {
     background: #4285f4;
 }

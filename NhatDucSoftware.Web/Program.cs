@@ -390,8 +390,9 @@ app.MapGet("/api/export/evaluations/{studentId:int}/{year:int}/{month:int}", (in
     var student = students.GetAll().FirstOrDefault(s => s.Id == studentId);
     var name = student?.FullName ?? "HocVien";
     var data = evaluations.GetByStudentInMonth(studentId, year, month);
+    var homework = evaluations.GetHomeworkScoresByStudentInMonth(studentId, year, month);
     var path = Path.Combine(Path.GetTempPath(), $"eval_{Guid.NewGuid():N}.xlsx");
-    excel.ExportStudentEvaluationsByMonthToExcel(name, year, month, data, path);
+    excel.ExportStudentEvaluationsByMonthToExcel(name, year, month, data, path, homework);
     var bytes = File.ReadAllBytes(path);
     File.Delete(path);
     return Results.File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"DiemNhanXet_{name.Replace(" ", "")}_{month:D2}_{year}.xlsx");

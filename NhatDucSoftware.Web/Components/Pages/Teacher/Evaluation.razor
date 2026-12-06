@@ -5,7 +5,9 @@
 @inject ClassService ClassService
 @inject StudentService StudentService
 @inject EvaluationService EvaluationService
+@inject HomeworkService HomeworkService
 @inject NavigationManager Nav
+@using NhatDucSoftware.Core.Helpers
 @using NhatDucSoftware.Core.Models
 @using NhatDucSoftware.Web.Helpers
 @using Microsoft.AspNetCore.WebUtilities
@@ -29,7 +31,7 @@ else
         <div class="form-grid">
             <div class="form-group">
                 <label>Lớp</label>
-                <select @bind="_classId" @bind:after="LoadStudentsInClass">
+                <select @bind="_classId" @bind:after="OnFormClassChanged">
                     @foreach (var c in _classes)
                     {
                         <option value="@c.Id">@c.ClassName</option>
@@ -38,7 +40,7 @@ else
             </div>
             <div class="form-group">
                 <label>Học viên</label>
-                <select @bind="_studentId">
+                <select @bind="_studentId" @bind:after="FillFormForSelection">
                     @foreach (var s in _studentsInClass)
                     {
                         <option value="@s.Id">@s.FullName</option>
@@ -66,6 +68,46 @@ else
                 <textarea @bind="_comment" rows="3"></textarea>
             </div>
         </div>
+
+        @if (_studentId > 0)
+        {
+            var homework = SelectedHomework;
+            <div class="hw-month-summary">
+                <strong>Bài tập tháng @_month/@_year</strong>
+                @if (homework.Count == 0)
+                {
+                    <span class="text-muted"> — chưa có bài tập nào trong tháng.</span>
+                }
+                else
+                {
+                    <ul>
+                        @foreach (var hw in homework)
+                        {
+                            <li>
+                                @hw.Title (@hw.AssignedOn.ToString("dd/MM")):
+                                @if (hw.Score is decimal s)
+                                {
+                                    <strong>@s.ToString("0.##")</strong>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">chưa nộp / chưa chấm</span>
+                                }
+                            </li>
+                        }
+                    </ul>
+                    @if (SuggestedScore is decimal avg)
+                    {
+                        <div>
+                            Điểm TB gợi ý (@homework.Count(h => h.Score is not null)/@homework.Count bài đã chấm):
+                            <strong>@avg.ToString("0.#")</strong>
+                            <button class="btn btn-secondary btn-sm" @onclick="UseSuggestedScore">Dùng điểm này</button>
+                        </div>
+                    }
+                }
+            </div>
+        }
+
         <button class="btn btn-primary" @onclick="SaveEvaluation">Lưu nhận xét/điểm</button>
     </div>
 
@@ -108,7 +150,8 @@ else
                     <tr>
                         <th>Lớp</th>
                         <th>Học viên</th>
-                        <th>Điểm</th>
+                        <th>Điểm BT (TB)</th>
+                        <th>Điểm tháng</th>
                         <th>Nhận xét</th>
                         <th>Trạng thái</th>
                     </tr>
@@ -117,7 +160,7 @@ else
                     @if (PagedRows.Count == 0)
                     {
                         <tr class="empty-row">
-                            <td colspan="5">Không có học viên phù hợp.</td>
+                            <td colspan="6">Không có học viên phù hợp.</td>
                         </tr>
                     }
                     else
@@ -129,6 +172,7 @@ else
                                 @onclick="() => SelectReviewRow(row)">
                                 <td>@row.ClassName</td>
                                 <td>@row.FullName</td>
+                                <td>@(SuggestedFor(row.ClassId, row.StudentId)?.ToString("0.#") ?? "—")</td>
                                 <td>@(string.IsNullOrWhiteSpace(row.Diem) ? "—" : row.Diem)</td>
                                 <td>@(string.IsNullOrWhiteSpace(row.NhanXet) ? "—" : Truncate(row.NhanXet, 80))</td>
                                 <td class="@(row.HasComment ? "status-ok" : "status-missing")">
@@ -165,6 +209,7 @@ else
     private List<Student> _studentsInClass = new();
     private List<Student> _allStudents = new();
     private List<ClassStudentEvaluationRow> _reviewRows = new();
+    private Dictionary<int, List<HomeworkMonthlyScore>> _homeworkByClass = new();
     private int _classId;
     private int _studentId;
     private int _month = VietnamDate.Now.Month;
@@ -237,6 +282,7 @@ else
         }
 
         LoadReviewRows();
+        FillFormForSelection();
         if (deepLink is not null)
         {
             _filterClassId = deepLink.Value.ClassId;
@@ -295,26 +341,50 @@ else
         {
             _studentId = studentId;
         }
-
-        var existing = EvaluationService.GetByClassInMonth(_classId, _year, _month)
-            .FirstOrDefault(x => x.StudentId == studentId);
-        if (existing is not null)
-        {
-            _scoreText = existing.Diem ?? "";
-            _comment = existing.NhanXet ?? "";
-        }
-        else
-        {
-            _scoreText = "";
-            _comment = "";
-        }
     }
 
     private void OnPeriodChanged()
     {
         LoadClassesForPeriod();
         LoadReviewRows();
+        FillFormForSelection();
         _currentPage = 1;
+    }
+
+    private void OnFormClassChanged()
+    {
+        LoadStudentsInClass();
+        FillFormForSelection();
+    }
+
+    // Điền form theo đánh giá tháng đã lưu; nếu chưa có điểm tháng thì gợi ý điểm TB bài tập.
+    private void FillFormForSelection()
+    {
+        var existing = _reviewRows.FirstOrDefault(x => x.ClassId == _classId && x.StudentId == _studentId);
+        _comment = existing?.NhanXet ?? "";
+        _scoreText = !string.IsNullOrWhiteSpace(existing?.Diem)
+            ? existing!.Diem
+            : SuggestedScore?.ToString("0.#") ?? "";
+    }
+
+    private List<HomeworkMonthlyScore> SelectedHomework =>
+        _homeworkByClass.TryGetValue(_classId, out var list)
+            ? list.Where(h => h.StudentId == _studentId).ToList()
+            : new List<HomeworkMonthlyScore>();
+
+    private decimal? SuggestedScore => SuggestedFor(_classId, _studentId);
+
+    private decimal? SuggestedFor(int classId, int studentId) =>
+        _homeworkByClass.TryGetValue(classId, out var list)
+            ? HomeworkMonthlyAverage.Compute(list.Where(h => h.StudentId == studentId).Select(h => h.Score))
+            : null;
+
+    private void UseSuggestedScore()
+    {
+        if (SuggestedScore is decimal avg)
+        {
+            _scoreText = avg.ToString("0.#");
+        }
     }
 
     private void OnFilterChanged()
@@ -383,8 +453,10 @@ else
     private void LoadReviewRows()
     {
         _reviewRows = new();
+        _homeworkByClass = new();
         foreach (var cls in _classes)
         {
+            _homeworkByClass[cls.Id] = HomeworkService.ListMonthlyScores(cls.Id, _year, _month);
             var rows = EvaluationService.GetByClassInMonth(cls.Id, _year, _month);
             foreach (var row in rows)
             {
@@ -400,8 +472,7 @@ else
         _classId = row.ClassId;
         LoadStudentsInClass();
         _studentId = row.StudentId;
-        _scoreText = row.Diem ?? "";
-        _comment = row.NhanXet ?? "";
+        FillFormForSelection();
         _message = $"Đã chọn {row.FullName} — {row.ClassName}. Chỉnh sửa rồi bấm Lưu.";
         _isError = false;
     }

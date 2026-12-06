@@ -36,14 +36,11 @@ public class HomeworkGradingRulesTests
     }
 
     [Fact]
-    public void TryBuild_SendsScoreAndShortCommentForTheAssignmentMonth()
+    public void MonthlyAverage_IsSimpleMeanOfGradedWorkOnly()
     {
-        Assert.True(HomeworkMonthlyPush.TryBuild(8.67m, "Tốt", new DateTime(2026, 11, 3), out var write, out _));
-        Assert.Equal(8.67m, write.Score);
-        Assert.Equal("Tốt", write.ShortComment);
-        Assert.Equal(2026, write.Year);
-        Assert.Equal(11, write.Month);
-        Assert.False(HomeworkMonthlyPush.TryBuild(null, "Tốt", new DateTime(2026, 11, 3), out _, out var error));
-        Assert.Contains("lưu phiếu", error, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(8.2m, HomeworkMonthlyAverage.Compute(new decimal?[] { 8.5m, 7m, 9m }));
+        Assert.Equal(7.5m, HomeworkMonthlyAverage.Compute(new decimal?[] { 7m, null, 8m, null }));
+        Assert.Null(HomeworkMonthlyAverage.Compute(new decimal?[] { null, null }));
+        Assert.Null(HomeworkMonthlyAverage.Compute(Array.Empty<decimal?>()));
     }
 }

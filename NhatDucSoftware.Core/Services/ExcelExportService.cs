@@ -1,5 +1,6 @@
 using System.IO;
 using ClosedXML.Excel;
+using NhatDucSoftware.Core.Helpers;
 using NhatDucSoftware.Core.Models;
 
 namespace NhatDucSoftware.Core.Services;
@@ -218,7 +219,7 @@ public class ExcelExportService
         worksheet.Column(2).Width = 20;
     }
 
-    public void ExportStudentEvaluationsByMonthToExcel(string studentName, int year, int month, List<StudentEvaluationRow> data, string filePath)
+    public void ExportStudentEvaluationsByMonthToExcel(string studentName, int year, int month, List<StudentEvaluationRow> data, string filePath, List<HomeworkMonthlyScore>? homework = null)
     {
         using var workbook = new XLWorkbook();
         var worksheet = workbook.Worksheets.Add($"DanhGia_{month:D2}_{year}");
@@ -250,6 +251,53 @@ public class ExcelExportService
             worksheet.Cell(row, 4).Value = item.NhanXet;
             worksheet.Cell(row, 5).Value = item.Ngay;
             row++;
+        }
+
+        if (homework is { Count: > 0 })
+        {
+            row += 2;
+            worksheet.Cell(row, 1).Value = "Chi tiết điểm bài tập trong tháng";
+            worksheet.Cell(row, 1).Style.Font.Bold = true;
+            worksheet.Cell(row, 1).Style.Font.FontSize = 12;
+            row++;
+
+            worksheet.Cell(row, 1).Value = "Lớp";
+            worksheet.Cell(row, 2).Value = "Ngày giao";
+            worksheet.Cell(row, 3).Value = "Điểm";
+            worksheet.Cell(row, 4).Value = "Tên bài";
+            worksheet.Range(row, 1, row, 4).Style.Font.Bold = true;
+            worksheet.Range(row, 1, row, 4).Style.Fill.BackgroundColor = XLColor.LightGray;
+            row++;
+
+            foreach (var group in homework.GroupBy(h => h.ClassId))
+            {
+                foreach (var hw in group)
+                {
+                    worksheet.Cell(row, 1).Value = hw.ClassName;
+                    worksheet.Cell(row, 2).Value = hw.AssignedOn == default ? "" : hw.AssignedOn.ToString("dd/MM/yyyy");
+                    if (hw.Score is decimal score)
+                    {
+                        worksheet.Cell(row, 3).Value = score;
+                    }
+                    else
+                    {
+                        worksheet.Cell(row, 3).Value = "Chưa nộp";
+                        worksheet.Cell(row, 3).Style.Font.FontColor = XLColor.Gray;
+                    }
+
+                    worksheet.Cell(row, 4).Value = hw.Title;
+                    row++;
+                }
+
+                var average = HomeworkMonthlyAverage.Compute(group.Select(h => h.Score));
+                worksheet.Cell(row, 1).Value = group.First().ClassName;
+                worksheet.Cell(row, 2).Value = "Điểm TB";
+                worksheet.Cell(row, 3).Value = average is decimal avg ? avg : "—";
+                worksheet.Cell(row, 4).Value = $"{group.Count(h => h.Score is not null)}/{group.Count()} bài đã chấm";
+                worksheet.Range(row, 1, row, 4).Style.Font.Bold = true;
+                worksheet.Range(row, 1, row, 4).Style.Fill.BackgroundColor = XLColor.LightYellow;
+                row++;
+            }
         }
 
         worksheet.Column(1).Width = 24;

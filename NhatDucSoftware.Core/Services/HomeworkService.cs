@@ -10,18 +10,15 @@ namespace NhatDucSoftware.Core.Services;
 public class HomeworkService
 {
     private readonly ClassService _classes;
-    private readonly EvaluationService _evaluations;
     private readonly GoogleDriveService _drive;
     private readonly TeacherProfileService _teachers;
 
     public HomeworkService(
         ClassService classes,
-        EvaluationService evaluations,
         GoogleDriveService drive,
         TeacherProfileService teachers)
     {
         _classes = classes;
-        _evaluations = evaluations;
         _drive = drive;
         _teachers = teachers;
     }
@@ -497,18 +494,37 @@ public class HomeworkService
         };
     }
 
-    public void PushToMonth(int teacherId, int assignmentId, int studentId)
+    public List<HomeworkMonthlyScore> ListMonthlyScores(int classId, int year, int month)
     {
-        var assignment = RequireAssignment(teacherId, assignmentId);
-        EnsureStudentAccess(teacherId, assignment, studentId);
-
-        var row = ListRows(teacherId, assignmentId).FirstOrDefault(r => r.StudentId == studentId);
-        if (!HomeworkMonthlyPush.TryBuild(row?.Score, row?.ShortComment, assignment.AssignedOn, out var write, out var error))
+        if (classId <= 0 || month is < 1 or > 12)
         {
-            throw new InvalidOperationException(error);
+            return new List<HomeworkMonthlyScore>();
         }
 
-        _evaluations.Save(studentId, assignment.ClassId, teacherId, write.Score, write.ShortComment, write.Year, write.Month);
+        var results = new List<HomeworkMonthlyScore>();
+        using var connection = DbContext.CreateConnection();
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = HomeworkSql.ListMonthlyScores;
+        command.Parameters.AddWithValue("@classId", classId);
+        command.Parameters.AddWithValue("@yearMonth", $"{year}-{month:D2}");
+
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            var assignedOnText = ReadString(reader, 3) ?? "";
+            results.Add(new HomeworkMonthlyScore
+            {
+                StudentId = Convert.ToInt32(reader.GetValue(0)),
+                AssignmentId = Convert.ToInt32(reader.GetValue(1)),
+                Title = ReadString(reader, 2) ?? "",
+                AssignedOn = DateTime.TryParseExact(assignedOnText, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : default,
+                Score = reader.IsDBNull(4) ? null : Convert.ToDecimal(reader.GetValue(4), CultureInfo.InvariantCulture)
+            });
+        }
+
+        return results;
     }
 
     private void EnsureTeaches(int teacherId, int classId)

@@ -1519,7 +1519,8 @@ namespace NhatDucSoftware
 
                 try
                 {
-                    _excelExportService.ExportStudentEvaluationsByMonthToExcel(s.FullName, year, month, evaluations, dialog.FileName);
+                    var homework = _evaluationService.GetHomeworkScoresByStudentInMonth(s.Id, year, month);
+                    _excelExportService.ExportStudentEvaluationsByMonthToExcel(s.FullName, year, month, evaluations, dialog.FileName, homework);
                     MessageBox.Show("Đã xuất file Excel thành công.", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
                 catch (Exception ex)

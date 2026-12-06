@@ -283,10 +283,6 @@ else
                         {
                             <button class="btn btn-secondary btn-sm" @onclick="CopySlip">Chép link</button>
                         }
-                        @if (selected.Score is not null)
-                        {
-                            <button class="btn btn-secondary btn-sm" @onclick="PushToMonth">Đánh giá tháng</button>
-                        }
                     </div>
                 </div>
                 <div class="hw-slip">
@@ -1045,25 +1041,6 @@ else
         {
             Logger.LogWarning(ex, "Không gửi được tin Zalo cho lớp {ClassId}.", classId);
             ShowWarning(failed);
-        }
-    }
-
-    private void PushToMonth()
-    {
-        if (TeacherId is not int teacherId || _assignment is null || _selectedStudentId == 0)
-        {
-            return;
-        }
-
-        _message = null;
-        try
-        {
-            HomeworkService.PushToMonth(teacherId, _assignment.Id, _selectedStudentId);
-            ShowSuccess("Đã đưa điểm và nhận xét đã lưu vào đánh giá tháng.");
-        }
-        catch (Exception ex)
-        {
-            ShowFailure(ex, "Không đưa được vào đánh giá tháng.");
         }
     }
 
