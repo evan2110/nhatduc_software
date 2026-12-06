@@ -51,6 +51,40 @@ else
             <button class="btn btn-success" @onclick="OpenExportModal">Xuất Excel điểm danh & chấm công</button>
         </div>
 
+        <div class="summary-panel class-summary payroll-summary">
+            <div class="payroll-summary-header">
+                <div class="summary-panel-title">
+                    @(SummaryRow is { } sr ? $"Tổng hợp GV: {sr.Name}" : "Tổng hợp toàn bộ giáo viên") — Tháng @_month/@_year
+                </div>
+                <label class="payroll-summary-scope">
+                    Xem tổng
+                    <select value="@_summaryTeacherId" @onchange="OnSummaryScopeChanged">
+                        <option value="0">Tất cả giáo viên</option>
+                        @foreach (var row in _payrollRows)
+                        {
+                            <option value="@row.TeacherId">@row.Name</option>
+                        }
+                    </select>
+                </label>
+            </div>
+            <div class="summary-box">
+                @if (SummaryRow is { } one)
+                {
+                    <span>Tổng ca: @one.TotalShifts ca</span>
+                    <span>Tổng lương: @MoneyHelper.FormatCurrency(one.Pay)</span>
+                    <span>Bình quân: @(one.TotalShifts > 0 ? MoneyHelper.FormatCurrency(Math.Round(one.Pay / one.TotalShifts)) : "-")/ca</span>
+                    <span class="text-muted">Chiếm @FormatPercent(one.TotalShifts, AllTotalShifts) tổng ca · @FormatPercent(one.Pay, AllTotalPay) tổng lương</span>
+                }
+                else
+                {
+                    <span>Giáo viên có ca: @TeachersWithShifts / @_payrollRows.Count</span>
+                    <span>Tổng ca: @AllTotalShifts ca</span>
+                    <span>Tổng lương: @MoneyHelper.FormatCurrency(AllTotalPay)</span>
+                    <span>Bình quân: @(AllTotalShifts > 0 ? MoneyHelper.FormatCurrency(Math.Round(AllTotalPay / AllTotalShifts)) : "-")/ca</span>
+                }
+            </div>
+        </div>
+
         <div class="split-grid">
             <div class="table-responsive">
             <table class="data-table compact">
@@ -102,6 +136,17 @@ else
                         </tr>
                     }
                 </tbody>
+                @if (_payrollRows.Count > 0)
+                {
+                    <tfoot>
+                        <tr class="payroll-total-row">
+                            <td>Tổng cộng (@_payrollRows.Count GV)</td>
+                            <td>@AllTotalShifts</td>
+                            <td>@MoneyHelper.FormatCurrency(AllTotalPay)</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                }
             </table>
             </div>
             <div>
@@ -977,9 +1022,32 @@ else
         }
     }
 
+    /// <summary>0 = tổng toàn bộ GV; khác 0 = tổng của GV đó.</summary>
+    private int _summaryTeacherId;
+
+    private PayrollRow? SummaryRow =>
+        _summaryTeacherId == 0 ? null : _payrollRows.FirstOrDefault(r => r.TeacherId == _summaryTeacherId);
+
+    private int AllTotalShifts => _payrollRows.Sum(r => r.TotalShifts);
+    private decimal AllTotalPay => _payrollRows.Sum(r => r.Pay);
+    private int TeachersWithShifts => _payrollRows.Count(r => r.TotalShifts > 0);
+
+    private static string FormatPercent(decimal part, decimal total) =>
+        total > 0 ? $"{part / total * 100:0.#}%" : "0%";
+
+    private void OnSummaryScopeChanged(ChangeEventArgs e)
+    {
+        _summaryTeacherId = int.TryParse(e.Value?.ToString(), out var id) ? id : 0;
+        if (SummaryRow is { } row)
+        {
+            SelectTeacher(row);
+        }
+    }
+
     private void SelectTeacher(PayrollRow row)
     {
         _selectedTeacherId = row.TeacherId;
+        _summaryTeacherId = row.TeacherId;
         ResetDetailFilters();
         var teacher = _teachers.FirstOrDefault(t => t.Id == row.TeacherId);
         var preschoolOnly = teacher is { IsPreschoolTeacher: true, IsCenterTeacher: false };
