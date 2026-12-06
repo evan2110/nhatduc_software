@@ -539,7 +539,7 @@ public class ExcelExportService
         timesheetSheet.Cell(1, 1).Value = "Chấm công giáo viên";
         timesheetSheet.Cell(1, 1).Style.Font.Bold = true;
         timesheetSheet.Cell(1, 1).Style.Font.FontSize = 14;
-        timesheetSheet.Range(1, 1, 1, 6).Merge();
+        timesheetSheet.Range(1, 1, 1, 5).Merge();
         timesheetSheet.Cell(2, 1).Value = $"Khoảng ngày: {rangeText}";
         timesheetSheet.Cell(2, 1).Style.Font.Bold = true;
 
@@ -547,10 +547,9 @@ public class ExcelExportService
         timesheetSheet.Cell(4, 2).Value = "Giáo viên";
         timesheetSheet.Cell(4, 3).Value = "Ca";
         timesheetSheet.Cell(4, 4).Value = "Trạng thái";
-        timesheetSheet.Cell(4, 5).Value = "Lương ca";
-        timesheetSheet.Cell(4, 6).Value = "Ghi chú";
-        timesheetSheet.Range(4, 1, 4, 6).Style.Font.Bold = true;
-        timesheetSheet.Range(4, 1, 4, 6).Style.Fill.BackgroundColor = XLColor.LightGray;
+        timesheetSheet.Cell(4, 5).Value = "Ghi chú";
+        timesheetSheet.Range(4, 1, 4, 5).Style.Font.Bold = true;
+        timesheetSheet.Range(4, 1, 4, 5).Style.Fill.BackgroundColor = XLColor.LightGray;
 
         row = 5;
         foreach (var item in timesheets)
@@ -559,9 +558,7 @@ public class ExcelExportService
             timesheetSheet.Cell(row, 2).Value = item.TeacherName;
             timesheetSheet.Cell(row, 3).Value = item.ShiftNumber;
             timesheetSheet.Cell(row, 4).Value = item.IsPresent ? "Có mặt" : "Vắng";
-            timesheetSheet.Cell(row, 5).Value = item.ShiftPay;
-            timesheetSheet.Cell(row, 5).Style.NumberFormat.Format = "#,##0";
-            timesheetSheet.Cell(row, 6).Value = item.Note ?? "";
+            timesheetSheet.Cell(row, 5).Value = item.Note ?? "";
             row++;
         }
 
@@ -569,10 +566,68 @@ public class ExcelExportService
         timesheetSheet.Column(2).Width = 24;
         timesheetSheet.Column(3).Width = 8;
         timesheetSheet.Column(4).Width = 14;
-        timesheetSheet.Column(5).Width = 14;
-        timesheetSheet.Column(6).Width = 28;
+        timesheetSheet.Column(5).Width = 40;
+
+        WriteTeacherTimesheetSummary(timesheetSheet, timesheets, startRow: 4, startColumn: 7);
 
         workbook.SaveAs(filePath);
+    }
+
+    private static void WriteTeacherTimesheetSummary(
+        IXLWorksheet sheet,
+        IReadOnlyList<CenterTimesheetExportRow> timesheets,
+        int startRow,
+        int startColumn)
+    {
+        var lastColumn = startColumn + 3;
+        sheet.Cell(startRow - 1, startColumn).Value = "Tổng hợp theo giáo viên";
+        sheet.Cell(startRow - 1, startColumn).Style.Font.Bold = true;
+
+        sheet.Cell(startRow, startColumn).Value = "Giáo viên";
+        sheet.Cell(startRow, startColumn + 1).Value = "Tổng ca MN";
+        sheet.Cell(startRow, startColumn + 2).Value = "Tổng ca TT";
+        sheet.Cell(startRow, startColumn + 3).Value = "Tổng tiền";
+        var header = sheet.Range(startRow, startColumn, startRow, lastColumn);
+        header.Style.Font.Bold = true;
+        header.Style.Fill.BackgroundColor = XLColor.LightGray;
+
+        var teachers = timesheets
+            .Where(t => t.IsPresent)
+            .GroupBy(t => (t.TeacherId, t.TeacherName))
+            .Select(g => new
+            {
+                g.Key.TeacherName,
+                PreschoolShifts = g.Count(t => t.IsPreschoolShift),
+                CenterShifts = g.Count(t => !t.IsPreschoolShift),
+                TotalPay = g.Sum(t => t.ShiftPay)
+            })
+            .OrderBy(t => t.TeacherName)
+            .ToList();
+
+        var row = startRow + 1;
+        foreach (var teacher in teachers)
+        {
+            sheet.Cell(row, startColumn).Value = teacher.TeacherName;
+            sheet.Cell(row, startColumn + 1).Value = teacher.PreschoolShifts;
+            sheet.Cell(row, startColumn + 2).Value = teacher.CenterShifts;
+            sheet.Cell(row, startColumn + 3).Value = teacher.TotalPay;
+            sheet.Cell(row, startColumn + 3).Style.NumberFormat.Format = "#,##0";
+            row++;
+        }
+
+        sheet.Cell(row, startColumn).Value = "Tổng cộng";
+        sheet.Cell(row, startColumn + 1).Value = teachers.Sum(t => t.PreschoolShifts);
+        sheet.Cell(row, startColumn + 2).Value = teachers.Sum(t => t.CenterShifts);
+        sheet.Cell(row, startColumn + 3).Value = teachers.Sum(t => t.TotalPay);
+        sheet.Cell(row, startColumn + 3).Style.NumberFormat.Format = "#,##0";
+        var totalRow = sheet.Range(row, startColumn, row, lastColumn);
+        totalRow.Style.Font.Bold = true;
+        totalRow.Style.Fill.BackgroundColor = XLColor.LightYellow;
+
+        sheet.Column(startColumn).Width = 24;
+        sheet.Column(startColumn + 1).Width = 12;
+        sheet.Column(startColumn + 2).Width = 12;
+        sheet.Column(startColumn + 3).Width = 16;
     }
 
     public byte[] BuildTeacherClassAttendanceWorkbook(

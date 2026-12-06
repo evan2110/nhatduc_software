@@ -87,7 +87,10 @@ SELECT tt.TeacherId,
        t.FullName,
        tt.ShiftNumber,
        tt.IsPresent,
-       tt.Note
+       tt.Note,
+       tt.WorkPlace,
+       t.IsCenterTeacher,
+       t.IsPreschoolTeacher
 FROM TeacherTimesheets tt
 INNER JOIN Teachers t ON t.Id = tt.TeacherId
 WHERE tt.WorkDate >= @fromDate
@@ -102,8 +105,14 @@ ORDER BY tt.WorkDate, t.FullName, tt.ShiftNumber;";
             var teacherId = reader.GetInt32(0);
             var workDate = DateTime.Parse(reader.GetString(1));
             var isPresent = reader.GetInt32(4) == 1;
+            var workPlace = reader.IsDBNull(6) ? null : reader.GetString(6);
+            var isCenterTeacher = !reader.IsDBNull(7) && reader.GetBoolean(7);
+            var isPreschoolTeacher = !reader.IsDBNull(8) && reader.GetBoolean(8);
             result.Add(new CenterTimesheetExportRow
             {
+                TeacherId = teacherId,
+                IsPreschoolShift = (isPreschoolTeacher && !isCenterTeacher)
+                    || workPlace == TeacherTimesheet.WorkPlacePreschool,
                 WorkDate = workDate,
                 TeacherName = reader.GetString(2),
                 ShiftNumber = reader.GetInt32(3),

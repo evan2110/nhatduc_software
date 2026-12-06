@@ -13,7 +13,9 @@ public class CenterAttendanceExportRow
 
 public class CenterTimesheetExportRow
 {
+    public int TeacherId { get; set; }
     public DateTime WorkDate { get; set; }
+    public bool IsPreschoolShift { get; set; }
     public string TeacherName { get; set; } = "";
     public int ShiftNumber { get; set; }
     public bool IsPresent { get; set; }
