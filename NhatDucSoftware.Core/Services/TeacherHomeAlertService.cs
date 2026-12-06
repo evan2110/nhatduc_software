@@ -40,7 +40,7 @@ public class TeacherHomeAlertService
         var classes = LoadActiveClasses(connection, teacherId);
         if (classes.Count == 0)
         {
-            CollectMissingEvaluationsBatch(bundle, connection, teachers, classes, today.Year, today.Month);
+            CollectEvaluationsBatch(bundle, connection, teachers, classes, today.Year, today.Month);
             SortAlerts(bundle);
             return bundle;
         }
@@ -53,7 +53,7 @@ public class TeacherHomeAlertService
         var attendanceStats = LoadAttendanceStats(connection, classIds, from, today);
 
         BuildScheduleAlerts(bundle, teachers, classes, scheduledSlots, timesheets, studentJoins, attendanceStats);
-        CollectMissingEvaluationsBatch(bundle, connection, teachers, classes, today.Year, today.Month);
+        CollectEvaluationsBatch(bundle, connection, teachers, classes, today.Year, today.Month);
         SortAlerts(bundle);
         return bundle;
     }
@@ -383,13 +383,45 @@ WHERE ats.ClassId = ANY(@classIds)
         Dictionary<int, List<(int StudentId, DateTime JoinedDate)>> studentJoins,
         Dictionary<(int ClassId, string SessionDate, int Shift), AttendanceSlotStats> attendanceStats)
     {
-        var byTeacherDateShift = slots
-            .GroupBy(s => (s.TeacherId, s.WorkDate, s.ShiftNumber))
-            .OrderBy(g => g.Key.WorkDate)
-            .ThenBy(g => g.Key.TeacherId)
-            .ThenBy(g => g.Key.ShiftNumber);
+        // Thống kê điểm danh của 1 lớp trong 1 ca (chỉ tính HV đã vào lớp tới ngày đó).
+        (int Total, int Recorded, int Present) GetClassAttendance(int classId, DateTime date, int shift)
+        {
+            HashSet<int>? eligible = null;
+            if (studentJoins.TryGetValue(classId, out var joins))
+            {
+                eligible = joins.Where(j => j.JoinedDate <= date).Select(j => j.StudentId).ToHashSet();
+            }
 
-        foreach (var group in byTeacherDateShift)
+            var total = eligible?.Count ?? 0;
+            if (!attendanceStats.TryGetValue((classId, date.ToString("yyyy-MM-dd"), shift), out var stats))
+            {
+                return (total, 0, 0);
+            }
+
+            if (eligible is null)
+            {
+                return (total, stats.Recorded, stats.PresentStudentIds.Count);
+            }
+
+            return (total,
+                stats.RecordedStudentIds.Count(eligible.Contains),
+                stats.PresentStudentIds.Count(eligible.Contains));
+        }
+
+        // 1) Thiếu chấm công: ca có điểm danh học viên nhưng GV chưa chấm công.
+        var attendedGroups = attendanceStats
+            .Where(kv => classes.ContainsKey(kv.Key.ClassId))
+            .Select(kv =>
+            {
+                var cls = classes[kv.Key.ClassId];
+                var date = DateTime.ParseExact(kv.Key.SessionDate, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+                var (_, recorded, present) = GetClassAttendance(cls.ClassId, date, kv.Key.Shift);
+                return (cls.TeacherId, cls.ClassId, cls.ClassName, Date: date, kv.Key.Shift, Recorded: recorded, Present: present);
+            })
+            .Where(x => x.Recorded > 0)
+            .GroupBy(x => (x.TeacherId, x.Date, x.Shift));
+
+        foreach (var group in attendedGroups)
         {
             var (teacherId, workDate, shiftNumber) = group.Key;
             if (!teachers.TryGetValue(teacherId, out var teacherName))
@@ -397,120 +429,96 @@ WHERE ats.ClassId = ANY(@classIds)
                 continue;
             }
 
-            var dateKey = workDate.ToString("yyyy-MM-dd");
-            var classSlots = group.GroupBy(x => x.ClassId).Select(g => g.First()).ToList();
-            var hasTimesheet = timesheets.TryGetValue((teacherId, dateKey, shiftNumber), out var isPresent);
-            bool? timesheetPresent = hasTimesheet ? isPresent : null;
-
-            var classAttendance = classSlots
-                .Select(slot =>
-                {
-                    var totalStudents = 0;
-                    HashSet<int>? eligible = null;
-                    if (studentJoins.TryGetValue(slot.ClassId, out var joins))
-                    {
-                        eligible = joins
-                            .Where(j => j.JoinedDate <= workDate)
-                            .Select(j => j.StudentId)
-                            .ToHashSet();
-                        totalStudents = eligible.Count;
-                    }
-
-                    var recorded = 0;
-                    var present = 0;
-                    if (attendanceStats.TryGetValue((slot.ClassId, dateKey, shiftNumber), out var stats))
-                    {
-                        if (eligible is not null)
-                        {
-                            recorded = stats.RecordedStudentIds.Count(id => eligible.Contains(id));
-                            present = stats.PresentStudentIds.Count(id => eligible.Contains(id));
-                        }
-                        else
-                        {
-                            recorded = stats.Recorded;
-                            present = stats.PresentStudentIds.Count;
-                        }
-                    }
-
-                    var attendanceComplete = totalStudents == 0 || recorded == totalStudents;
-                    var allStudentsAbsent = totalStudents > 0 && attendanceComplete && present == 0;
-                    return (Slot: slot, TotalStudents: totalStudents, Recorded: recorded, AttendanceComplete: attendanceComplete, AllStudentsAbsent: allStudentsAbsent);
-                })
-                .ToList();
-
-            // Toàn bộ học viên các lớp trong ca đều vắng: không yêu cầu chấm công.
-            var timesheetWaivedForAllAbsent = classAttendance.Count > 0
-                && classAttendance.All(x => x.AllStudentsAbsent);
-
-            if (!hasTimesheet && !timesheetWaivedForAllAbsent)
+            if (timesheets.ContainsKey((teacherId, workDate.ToString("yyyy-MM-dd"), shiftNumber)))
             {
-                var classNames = string.Join(", ", classSlots.Select(c => c.ClassName).OrderBy(n => n));
-                bundle.MissingTimesheets.Add(new TeacherScheduleGapAlert
+                continue;
+            }
+
+            // Toàn bộ học viên trong ca đều vắng: không yêu cầu chấm công.
+            if (group.All(x => x.Present == 0))
+            {
+                continue;
+            }
+
+            var ordered = group.OrderBy(x => x.ClassName).ToList();
+            var classNames = string.Join(", ", ordered.Select(x => x.ClassName));
+            bundle.MissingTimesheets.Add(new TeacherScheduleGapAlert
+            {
+                TeacherId = teacherId,
+                TeacherName = teacherName,
+                WorkDate = workDate,
+                ShiftNumber = shiftNumber,
+                ClassId = ordered[0].ClassId,
+                ClassName = classNames,
+                Detail = "Đã điểm danh học viên nhưng chưa chấm công"
+            });
+        }
+
+        // 2) Thiếu điểm danh: GV đã chấm công (có mặt) nhưng các lớp của ca đó chưa điểm danh đủ.
+        // Lớp của ca = lớp theo thời khóa biểu ∪ lớp đã có buổi điểm danh ca đó.
+        var classesByTeacherSlot = new Dictionary<(int TeacherId, string Date, int Shift), HashSet<int>>();
+        void AddClass(int teacherId, string date, int shift, int classId)
+        {
+            if (!classesByTeacherSlot.TryGetValue((teacherId, date, shift), out var set))
+            {
+                set = new HashSet<int>();
+                classesByTeacherSlot[(teacherId, date, shift)] = set;
+            }
+
+            set.Add(classId);
+        }
+
+        foreach (var slot in slots)
+        {
+            AddClass(slot.TeacherId, slot.WorkDate.ToString("yyyy-MM-dd"), slot.ShiftNumber, slot.ClassId);
+        }
+
+        foreach (var key in attendanceStats.Keys)
+        {
+            if (classes.TryGetValue(key.ClassId, out var cls))
+            {
+                AddClass(cls.TeacherId, key.SessionDate, key.Shift, key.ClassId);
+            }
+        }
+
+        foreach (var ((teacherId, dateKey, shiftNumber), isPresent) in timesheets)
+        {
+            if (!isPresent || !teachers.TryGetValue(teacherId, out var teacherName))
+            {
+                continue;
+            }
+
+            if (!classesByTeacherSlot.TryGetValue((teacherId, dateKey, shiftNumber), out var classIds))
+            {
+                continue;
+            }
+
+            var workDate = DateTime.ParseExact(dateKey, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            foreach (var classId in classIds)
+            {
+                var (total, recorded, _) = GetClassAttendance(classId, workDate, shiftNumber);
+                if (total == 0 || recorded >= total)
+                {
+                    continue;
+                }
+
+                bundle.MissingAttendances.Add(new TeacherScheduleGapAlert
                 {
                     TeacherId = teacherId,
                     TeacherName = teacherName,
                     WorkDate = workDate,
                     ShiftNumber = shiftNumber,
-                    ClassId = classSlots[0].ClassId,
-                    ClassName = classNames,
-                    Detail = $"Chưa chấm công — {classNames}"
+                    ClassId = classId,
+                    ClassName = classes[classId].ClassName,
+                    Detail = recorded == 0
+                        ? $"Đã chấm công nhưng chưa điểm danh (0/{total})"
+                        : $"Đã chấm công nhưng chưa điểm danh đủ ({recorded}/{total})"
                 });
-            }
-
-            // GV vắng: không báo thiếu điểm danh / chênh lệch.
-            if (timesheetPresent == false)
-            {
-                continue;
-            }
-
-            foreach (var item in classAttendance)
-            {
-                var slot = item.Slot;
-
-                if (!item.AttendanceComplete)
-                {
-                    bundle.MissingAttendances.Add(new TeacherScheduleGapAlert
-                    {
-                        TeacherId = teacherId,
-                        TeacherName = teacherName,
-                        WorkDate = workDate,
-                        ShiftNumber = shiftNumber,
-                        ClassId = slot.ClassId,
-                        ClassName = slot.ClassName,
-                        Detail = item.TotalStudents > 0
-                            ? $"Chưa điểm danh đủ ({item.Recorded}/{item.TotalStudents})"
-                            : "Chưa điểm danh"
-                    });
-                }
-
-                // Toàn HS vắng: không báo chênh lệch (không yêu cầu chấm công).
-                if (item.AllStudentsAbsent)
-                {
-                    continue;
-                }
-
-                if (hasTimesheet != item.AttendanceComplete)
-                {
-                    var detailText = hasTimesheet
-                        ? "Đã chấm công (có mặt) nhưng điểm danh chưa xong"
-                        : "Đã điểm danh nhưng chưa chấm công";
-
-                    bundle.Discrepancies.Add(new TeacherScheduleGapAlert
-                    {
-                        TeacherId = teacherId,
-                        TeacherName = teacherName,
-                        WorkDate = workDate,
-                        ShiftNumber = shiftNumber,
-                        ClassId = slot.ClassId,
-                        ClassName = slot.ClassName,
-                        Detail = detailText
-                    });
-                }
             }
         }
     }
 
-    private static void CollectMissingEvaluationsBatch(
+    private static void CollectEvaluationsBatch(
         TeacherHomeAlertBundle bundle,
         DbConnection connection,
         Dictionary<int, string> teachers,
@@ -561,19 +569,16 @@ ORDER BY cs.ClassId, s.FullName;";
             }
 
             var comment = reader.IsDBNull(3) ? "" : reader.GetString(3);
-            if (!string.IsNullOrWhiteSpace(comment))
-            {
-                continue;
-            }
 
-            bundle.MissingEvaluations.Add(new TeacherMissingEvaluationAlert
+            bundle.Evaluations.Add(new TeacherMissingEvaluationAlert
             {
                 TeacherId = cls.TeacherId,
                 TeacherName = teacherName,
                 ClassId = classId,
                 ClassName = cls.ClassName,
                 StudentId = Convert.ToInt32(reader.GetValue(1)),
-                StudentName = reader.GetString(2)
+                StudentName = reader.GetString(2),
+                Comment = comment.Trim()
             });
         }
     }
@@ -602,14 +607,7 @@ ORDER BY cs.ClassId, s.FullName;";
             .ThenBy(x => x.ClassName)
             .ToList();
 
-        bundle.Discrepancies = bundle.Discrepancies
-            .OrderBy(x => x.WorkDate)
-            .ThenBy(x => x.TeacherName)
-            .ThenBy(x => x.ShiftNumber)
-            .ThenBy(x => x.ClassName)
-            .ToList();
-
-        bundle.MissingEvaluations = bundle.MissingEvaluations
+        bundle.Evaluations = bundle.Evaluations
             .OrderBy(x => x.TeacherName)
             .ThenBy(x => x.ClassName)
             .ThenBy(x => x.StudentName)
