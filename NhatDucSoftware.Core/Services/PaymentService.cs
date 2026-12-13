@@ -1089,6 +1089,31 @@ ORDER BY (lp.PaymentDate IS NULL), lp.PaymentDate DESC, fs.FullName ASC;";
         return results;
     }
 
+    /// <summary>
+    /// Danh sách thu tiền kèm số cần đóng (đã tính nợ chuyển, giảm phí), sắp xếp giống màn hình Học phí:
+    /// còn lại giảm dần, rồi theo tên.
+    /// </summary>
+    public List<PaymentClassListRow> GetPaymentListWithDueByClassMonthYear(int classId, int month, int year)
+    {
+        var batch = PaymentMonthBatch.Load(classId, month, year);
+        var rows = GetPaymentListByClassMonthYear(classId, month, year);
+        foreach (var row in rows)
+        {
+            row.SoTienCanDong = batch.GetTotalDue(row.StudentId, classId);
+        }
+
+        rows = rows
+            .OrderByDescending(row => row.SoTienConLai)
+            .ThenBy(row => row.HoVaTen, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        for (var i = 0; i < rows.Count; i++)
+        {
+            rows[i].ThuTu = i + 1;
+        }
+
+        return rows;
+    }
+
     public ClassPaymentSummary GetClassPaymentSummary(int classId, int month, int year) =>
         PaymentMonthBatch.Load(classId, month, year).Summary;
 

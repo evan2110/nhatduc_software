@@ -2470,7 +2470,7 @@ namespace NhatDucSoftware
             }
 
             var classId = cmbPaymentFilterClass.SelectedValue is int id ? id : 0;
-            var list = _paymentService.GetPaymentListByClassMonthYear(classId, month, year);
+            var list = _paymentService.GetPaymentListWithDueByClassMonthYear(classId, month, year);
 
             using var dialog = new SaveFileDialog
             {

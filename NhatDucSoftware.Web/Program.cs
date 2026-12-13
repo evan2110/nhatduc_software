@@ -324,7 +324,7 @@ app.MapGet("/api/export/students", (ExcelExportService excel, StudentService stu
 
 app.MapGet("/api/export/payments/{month:int}/{year:int}/{classId:int}", (int month, int year, int classId, ExcelExportService excel, PaymentService payments) =>
 {
-    var list = payments.GetPaymentListByClassMonthYear(classId, month, year);
+    var list = payments.GetPaymentListWithDueByClassMonthYear(classId, month, year);
     var path = Path.Combine(Path.GetTempPath(), $"payments_{Guid.NewGuid():N}.xlsx");
     excel.ExportPaymentListToExcel(list, month, year, path);
     var bytes = File.ReadAllBytes(path);

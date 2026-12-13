@@ -40,8 +40,7 @@ else
             <select @bind="_year" @bind:after="OnFilterChanged">
                 @for (int y = VietnamDate.Now.Year - 5; y <= VietnamDate.Now.Year + 1; y++) { <option value="@y">@y</option> }
             </select>
-            <a class="btn btn-success" href="@($"/api/export/payments/{_month}/{_year}/{_classId}")" target="_blank">Xuất Excel</a>
-            <a class="btn btn-success" href="@ClassTuitionExportUrl" target="_blank">Xuất Excel theo lớp</a>
+            <a class="btn btn-success" href="@($"/api/export/payments/{_month}/{_year}/{_classId}")" target="_blank">Xuất DS thu tiền</a>
             <button class="btn btn-secondary" @onclick="OpenDiscountManager">Quản lý giảm phí</button>
             <button class="btn btn-primary" @onclick="OpenFinalizeConfirm" disabled="@IsFinalizeButtonDisabled">
                 @(_classId <= 0 ? "Chốt hàng loạt" : "Chốt số liệu")

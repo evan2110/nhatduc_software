@@ -366,7 +366,7 @@ public class ExcelExportService
         worksheet.Cell(1, 1).Value = "Danh sách học phí";
         worksheet.Cell(1, 1).Style.Font.Bold = true;
         worksheet.Cell(1, 1).Style.Font.FontSize = 14;
-        worksheet.Range(1, 1, 1, 6).Merge();
+        worksheet.Range(1, 1, 1, 8).Merge();
 
         worksheet.Cell(2, 1).Value = $"Tháng: {month:D2}/{year}";
         worksheet.Cell(2, 1).Style.Font.Bold = true;
@@ -375,10 +375,12 @@ public class ExcelExportService
         worksheet.Cell(4, 2).Value = "Họ và tên";
         worksheet.Cell(4, 3).Value = "Lớp";
         worksheet.Cell(4, 4).Value = "Ngày thu";
-        worksheet.Cell(4, 5).Value = "Số tiền";
-        worksheet.Cell(4, 6).Value = "Người thu";
-        worksheet.Range(4, 1, 4, 6).Style.Font.Bold = true;
-        worksheet.Range(4, 1, 4, 6).Style.Fill.BackgroundColor = XLColor.LightGray;
+        worksheet.Cell(4, 5).Value = "Số tiền cần đóng";
+        worksheet.Cell(4, 6).Value = "Số tiền đã thu";
+        worksheet.Cell(4, 7).Value = "Số tiền còn lại";
+        worksheet.Cell(4, 8).Value = "Người thu";
+        worksheet.Range(4, 1, 4, 8).Style.Font.Bold = true;
+        worksheet.Range(4, 1, 4, 8).Style.Fill.BackgroundColor = XLColor.LightGray;
 
         var row = 5;
         foreach (var item in data)
@@ -387,10 +389,27 @@ public class ExcelExportService
             worksheet.Cell(row, 2).Value = item.HoVaTen;
             worksheet.Cell(row, 3).Value = item.Lop;
             worksheet.Cell(row, 4).Value = item.NgayThu;
-            worksheet.Cell(row, 5).Value = item.SoTien;
-            worksheet.Cell(row, 5).Style.NumberFormat.Format = "#,##0";
-            worksheet.Cell(row, 6).Value = item.NguoiThu;
+            worksheet.Cell(row, 5).Value = item.SoTienCanDong;
+            worksheet.Cell(row, 6).Value = item.SoTien;
+            worksheet.Cell(row, 7).Value = item.SoTienConLai;
+            worksheet.Range(row, 5, row, 7).Style.NumberFormat.Format = "#,##0";
+            if (item.SoTienConLai > 0)
+            {
+                worksheet.Cell(row, 7).Style.Font.FontColor = XLColor.Red;
+            }
+            worksheet.Cell(row, 8).Value = item.NguoiThu;
             row++;
+        }
+
+        if (data.Count > 0)
+        {
+            worksheet.Cell(row, 2).Value = "Tổng cộng";
+            worksheet.Cell(row, 5).Value = data.Sum(x => x.SoTienCanDong);
+            worksheet.Cell(row, 6).Value = data.Sum(x => x.SoTien);
+            worksheet.Cell(row, 7).Value = data.Sum(x => x.SoTienConLai);
+            worksheet.Range(row, 5, row, 7).Style.NumberFormat.Format = "#,##0";
+            worksheet.Range(row, 1, row, 8).Style.Font.Bold = true;
+            worksheet.Range(row, 1, row, 8).Style.Fill.BackgroundColor = XLColor.LightYellow;
         }
 
         worksheet.Column(1).Width = 10;
@@ -399,6 +418,8 @@ public class ExcelExportService
         worksheet.Column(4).Width = 20;
         worksheet.Column(5).Width = 18;
         worksheet.Column(6).Width = 18;
+        worksheet.Column(7).Width = 18;
+        worksheet.Column(8).Width = 18;
 
         workbook.SaveAs(filePath);
     }
