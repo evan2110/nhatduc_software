@@ -131,6 +131,25 @@ a { color: var(--primary); }
     font-weight: 700;
 }
 
+/* Tên thương hiệu 2 dòng: "Trung tâm ngoại ngữ" nhỏ ở trên, "Nhật Đức" lớn ở dưới, không ngắt giữa chừng */
+.brand-sub,
+.brand-main {
+    display: block;
+    white-space: nowrap;
+}
+
+.brand-sub {
+    font-size: 0.72em;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    opacity: 0.85;
+}
+
+.brand-main {
+    font-size: 1.25em;
+    line-height: 1.2;
+}
+
 a.brand-link,
 .brand-link {
     color: inherit;
@@ -2161,6 +2180,11 @@ a.brand-link:hover,
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+        line-height: 1.15;
+    }
+
+    .mobile-header-title .brand-main {
+        font-size: 1.05em;
     }
 
     .mobile-header-user {
