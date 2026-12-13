@@ -106,6 +106,16 @@ public class SeasonalThemesTests
     }
 
     [Fact]
+    public void EveryTheme_HasItsOwnIcon()
+    {
+        var icons = SeasonalThemes.All.Select(SeasonalThemes.Icon).ToList();
+
+        Assert.DoesNotContain("✨", icons);
+        Assert.Equal(icons.Count, icons.Distinct().Count());
+        Assert.Equal("🎄", SeasonalThemes.Icon(SeasonalThemes.Find("xmas")!));
+    }
+
+    [Fact]
     public void Upcoming_StartsWithCurrentOrNextOccasion()
     {
         var list = SeasonalThemes.Upcoming(new DateTime(2026, 12, 13), 3);

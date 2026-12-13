@@ -119,6 +119,22 @@ public static class SeasonalThemes
     public static string EffectFor(SeasonalTheme theme, ThemeSettings settings) =>
         theme.Id == "tet" ? settings.TetFlower : theme.Effect;
 
+    /// <summary>Biểu tượng (emoji) đi kèm lời chúc của từng chủ đề.</summary>
+    public static string Icon(SeasonalTheme theme) => theme.Id switch
+    {
+        "tet" => "🧧",
+        "national" => "🇻🇳",
+        "newyear" => "🎆",
+        "midautumn" => "🏮",
+        "teacher" => "💐",
+        "xmas" => "🎄",
+        "women" => "🌷",
+        "kids" => "🎈",
+        "birthday" => "🎂",
+        "school" => "📚",
+        _ => "✨",
+    };
+
     public static ThemeGreeting Greeting(SeasonalTheme theme, DateTime today, bool isTeacher)
     {
         switch (theme.Id)

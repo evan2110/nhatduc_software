@@ -131,6 +131,10 @@ html.fx-off .theme-fx-toggle .when-off { display: inline; }
     font-weight: 600;
     color: var(--banner-from);
 }
+.login-greeting-icon {
+    font-size: 1.15em;
+    vertical-align: -0.05em;
+}
 
 /* Hiệu ứng rơi: chỉ CSS, mỗi hạt rơi 2 lượt rồi dừng (khoảng 20 giây) */
 .theme-fx {

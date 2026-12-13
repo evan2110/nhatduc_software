@@ -10,10 +10,10 @@
 
 <div class="login-page">
     <div class="login-card">
-        <h1>Trung tâm ngoại ngữ Nhật Đức</h1>
+        <h1><span class="brand-sub">Trung tâm ngoại ngữ</span><span class="brand-main">Nhật Đức</span></h1>
         @if (Theme.Current is { } theme)
         {
-            <p class="login-greeting">@SeasonalThemes.Greeting(theme, VietnamDate.Today, false).Title</p>
+            <p class="login-greeting"><span class="login-greeting-icon" aria-hidden="true">@SeasonalThemes.Icon(theme)</span> @SeasonalThemes.Greeting(theme, VietnamDate.Today, false).Title <span class="login-greeting-icon" aria-hidden="true">@SeasonalThemes.Icon(theme)</span></p>
         }
         @if (_rateLimited)
         {
