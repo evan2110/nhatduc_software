@@ -94,6 +94,13 @@ window.announcementEditor = {
 
         element._suneditor.setContents(html || "");
     },
+    appendHtml: function (element, html) {
+        if (!element || !element._suneditor || !html) {
+            return;
+        }
+
+        element._suneditor.appendContents(html);
+    },
     // Turns Google Drive and YouTube Shorts links into players that can be embedded.
     normalizeVideoUrl: function (url) {
         var value = (url || "").trim();

@@ -6,6 +6,7 @@
 @inject TeacherHomeAlertService AlertService
 @inject AnnouncementService AnnouncementService
 @inject HomeworkMediaService MediaService
+@inject GoogleDriveService DriveService
 @inject AnnouncementBellState BellState
 @implements IDisposable
 @inject TeacherService TeacherService
@@ -311,30 +312,33 @@ else
                         <RichTextEditor @ref="_announcementEditor" ImageUploader="UploadAnnouncementImageAsync" InitialHtml="@_announcementContent" />
                     </div>
                     <div class="form-group">
-                        <label>Hình ảnh</label>
-                        <InputFile OnChange="OnAnnouncementImageSelected" accept="image/jpeg,image/png,image/webp,image/gif" />
+                        <label>Đính kèm tệp</label>
+                        <InputFile OnChange="OnAnnouncementFileSelected" disabled="@_attachingFile" />
                         <p class="text-muted">
-                            JPG, PNG, WEBP hoặc GIF. Tối đa 4MB. Có thể bỏ trống.
-                            @if (_editingHasImage)
+                            @if (_attachingFile)
                             {
-                                <span>Chọn hình mới để thay hình hiện tại.</span>
+                                <span>Đang tải tệp lên Google Drive...</span>
+                            }
+                            else
+                            {
+                                <span>PDF, Word, Excel... tối đa @(MaxAttachmentBytes / 1024 / 1024)MB. Tệp được lưu trên Google Drive, link tải được chèn vào cuối nội dung.</span>
                             }
                         </p>
-                        @if (!string.IsNullOrEmpty(_announcementPreviewUrl))
-                        {
-                            <img class="announcement-preview" src="@_announcementPreviewUrl" alt="Xem trước hình ảnh" />
-                        }
-                        else if (_editingHasImage && !_removeAnnouncementImage && _editingAnnouncementId is int editingId)
-                        {
-                            <img class="announcement-preview" src="@($"/announcements/{editingId}/image")" alt="Hình ảnh hiện tại" />
-                        }
-                        @if (_editingHasImage && _announcementImage is null)
-                        {
-                            <label class="checkbox-inline">
-                                <input type="checkbox" @bind="_removeAnnouncementImage" /> Xóa hình ảnh hiện tại
-                            </label>
-                        }
                     </div>
+                    @* Images go inside the content via the editor; this only keeps the separate image of older posts. *@
+                    @if (_editingHasImage && _editingAnnouncementId is int editingId)
+                    {
+                        <div class="form-group">
+                            <label>Hình ảnh đính kèm (bài cũ)</label>
+                            @if (!_removeAnnouncementImage)
+                            {
+                                <img class="announcement-preview" src="@($"/announcements/{editingId}/image")" alt="Hình ảnh hiện tại" />
+                            }
+                            <label class="checkbox-inline">
+                                <input type="checkbox" @bind="_removeAnnouncementImage" /> Xóa hình ảnh này
+                            </label>
+                        </div>
+                    }
                 </div>
                 <div class="toolbar">
                     <button class="btn btn-primary" @onclick="SaveAnnouncement">@(IsEditing ? "Lưu thay đổi" : "Đăng bài")</button>
@@ -360,10 +364,6 @@ else
     private string _announcementContent = "";
     private RichTextEditor? _announcementEditor;
     private string? _announcementFormMessage;
-    private byte[]? _announcementImage;
-    private string? _announcementImageType;
-    private string? _announcementImageName;
-    private string? _announcementPreviewUrl;
     private int? _editingAnnouncementId;
     private bool _editingHasImage;
     private bool _removeAnnouncementImage;
@@ -576,7 +576,6 @@ else
         _editingAnnouncementId = null;
         _editingHasImage = false;
         _removeAnnouncementImage = false;
-        ClearAnnouncementImage();
         _showAnnouncementModal = true;
     }
 
@@ -595,7 +594,6 @@ else
         _editingAnnouncementId = item.Id;
         _editingHasImage = item.HasImage;
         _removeAnnouncementImage = false;
-        ClearAnnouncementImage();
         _showAnnouncementModal = true;
     }
 
@@ -603,56 +601,48 @@ else
     {
         _showAnnouncementModal = false;
         _editingAnnouncementId = null;
-        ClearAnnouncementImage();
     }
 
-    private void ClearAnnouncementImage()
-    {
-        _announcementImage = null;
-        _announcementImageType = null;
-        _announcementImageName = null;
-        _announcementPreviewUrl = null;
-    }
+    private const long MaxAttachmentBytes = 20 * 1024 * 1024;
+    private bool _attachingFile;
 
-    private async Task OnAnnouncementImageSelected(InputFileChangeEventArgs e)
+    private async Task OnAnnouncementFileSelected(InputFileChangeEventArgs e)
     {
         _announcementFormMessage = null;
-        if (e.FileCount == 0)
+        if (e.FileCount == 0 || _announcementEditor is null)
         {
-            ClearAnnouncementImage();
             return;
         }
 
         var file = e.File;
-        if (file.Size > AnnouncementService.MaxImageBytes)
+        if (file.Size > MaxAttachmentBytes)
         {
-            ClearAnnouncementImage();
-            _announcementFormMessage = "Hình ảnh quá lớn. Giới hạn 4MB.";
+            _announcementFormMessage = $"Tệp quá lớn. Giới hạn {MaxAttachmentBytes / 1024 / 1024}MB.";
             return;
         }
 
-        var contentType = file.ContentType;
-        if (contentType is not ("image/jpeg" or "image/png" or "image/webp" or "image/gif"))
-        {
-            ClearAnnouncementImage();
-            _announcementFormMessage = "Chỉ nhận hình JPG, PNG, WEBP hoặc GIF.";
-            return;
-        }
-
+        _attachingFile = true;
         try
         {
-            await using var stream = file.OpenReadStream(AnnouncementService.MaxImageBytes);
             using var memory = new MemoryStream();
-            await stream.CopyToAsync(memory);
-            _announcementImage = memory.ToArray();
-            _announcementImageType = contentType;
-            _announcementImageName = file.Name;
-            _announcementPreviewUrl = $"data:{contentType};base64,{Convert.ToBase64String(_announcementImage)}";
+            await using (var stream = file.OpenReadStream(MaxAttachmentBytes))
+            {
+                await stream.CopyToAsync(memory);
+            }
+
+            memory.Position = 0;
+            var uploaded = await DriveService.UploadAnnouncementFileAsync(memory, file.Name, file.ContentType);
+            var url = System.Net.WebUtility.HtmlEncode(uploaded.WebViewLink);
+            var name = System.Net.WebUtility.HtmlEncode(file.Name);
+            await _announcementEditor.AppendHtmlAsync($"<p>📎 <a href=\"{url}\" target=\"_blank\">{name}</a></p>");
         }
         catch (Exception ex)
         {
-            ClearAnnouncementImage();
-            _announcementFormMessage = ex.Message;
+            _announcementFormMessage = "Không đính kèm được tệp. " + ex.Message;
+        }
+        finally
+        {
+            _attachingFile = false;
         }
     }
 
@@ -676,9 +666,9 @@ else
                     editingId,
                     _announcementTitle,
                     _announcementContent,
-                    _announcementImage,
-                    _announcementImageType,
-                    _announcementImageName,
+                    null,
+                    null,
+                    null,
                     _removeAnnouncementImage,
                     Session.CurrentUser?.Username,
                     _announcementAudience);
@@ -689,9 +679,9 @@ else
                 AnnouncementService.Add(
                     _announcementTitle,
                     _announcementContent,
-                    _announcementImage,
-                    _announcementImageType,
-                    _announcementImageName,
+                    null,
+                    null,
+                    null,
                     Session.CurrentUser?.Username,
                     _announcementAudience);
                 _announcementPage = 1;
@@ -702,7 +692,6 @@ else
             BellState.NotifyChanged();
             _showAnnouncementModal = false;
             _editingAnnouncementId = null;
-            ClearAnnouncementImage();
         }
         catch (Exception ex)
         {

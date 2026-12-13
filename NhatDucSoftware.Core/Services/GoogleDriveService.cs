@@ -279,6 +279,73 @@ public class GoogleDriveService
         };
     }
 
+    public const string AnnouncementFolderName = "Thông báo";
+
+    // Anyone with the link can view the file, so teachers can open it from the post without a Drive share.
+    public async Task<GoogleDriveUploadResult> UploadAnnouncementFileAsync(
+        Stream fileStream,
+        string fileName,
+        string contentType,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsConfigured)
+        {
+            throw new InvalidOperationException($"Google Drive chưa được cấu hình. {ConfigurationHint}");
+        }
+
+        if (string.IsNullOrWhiteSpace(fileName))
+        {
+            throw new InvalidOperationException("Tên file không hợp lệ.");
+        }
+
+        var drive = await GetDriveServiceAsync(cancellationToken);
+        string folderId;
+        if (!string.IsNullOrWhiteSpace(_settings.AnnouncementRootFolderId))
+        {
+            folderId = _settings.AnnouncementRootFolderId.Trim();
+        }
+        else if (!string.IsNullOrWhiteSpace(_settings.RootFolderId))
+        {
+            folderId = await GetOrCreateChildFolderAsync(drive, _settings.RootFolderId, AnnouncementFolderName, cancellationToken);
+        }
+        else
+        {
+            throw new InvalidOperationException("Chưa cấu hình GOOGLE_DRIVE_ANNOUNCEMENT_ROOT_FOLDER_ID.");
+        }
+
+        var request = drive.Files.Create(
+            new GoogleFile { Name = fileName.Trim(), Parents = [folderId] },
+            fileStream,
+            string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType);
+        request.Fields = "id, webViewLink";
+        var uploadResult = await request.UploadAsync(cancellationToken);
+        if (uploadResult.Status != UploadStatus.Completed)
+        {
+            var detail = uploadResult.Exception?.Message ?? "Upload lên Google Drive thất bại.";
+            throw new InvalidOperationException(TranslateDriveError(detail));
+        }
+
+        var uploaded = request.ResponseBody
+            ?? throw new InvalidOperationException("Google Drive không trả về thông tin file.");
+
+        try
+        {
+            var permission = new Google.Apis.Drive.v3.Data.Permission { Type = "anyone", Role = "reader" };
+            await drive.Permissions.Create(permission, uploaded.Id).ExecuteAsync(cancellationToken);
+        }
+        catch (Google.GoogleApiException ex)
+        {
+            await DeleteFileAsync(uploaded.Id, cancellationToken);
+            throw new InvalidOperationException("Không mở được quyền xem bằng link cho tệp trên Google Drive. " + ex.Message);
+        }
+
+        return new GoogleDriveUploadResult
+        {
+            FileId = uploaded.Id,
+            WebViewLink = uploaded.WebViewLink ?? $"https://drive.google.com/file/d/{uploaded.Id}/view"
+        };
+    }
+
     public async Task DeleteFileAsync(string? fileId, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(fileId) || !IsConfigured)

@@ -81,6 +81,10 @@
     public async Task SetHtmlAsync(string html) =>
         await JS.InvokeVoidAsync("announcementEditor.setHtml", _surface, html);
 
+    // Adds a paragraph at the end of the content, e.g. a link to an attached file.
+    public async Task AppendHtmlAsync(string html) =>
+        await JS.InvokeVoidAsync("announcementEditor.appendHtml", _surface, html);
+
     public sealed record UploadResult(string? Url, string? Error);
 
     [JSInvokable]

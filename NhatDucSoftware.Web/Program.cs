@@ -212,6 +212,9 @@ builder.Services.AddScoped<GoogleDriveService>(sp =>
         HomeworkRootFolderId = Environment.GetEnvironmentVariable("GOOGLE_DRIVE_HOMEWORK_ROOT_FOLDER_ID")
             ?? config["GoogleDrive:HomeworkRootFolderId"]
             ?? "1i9Y9XjhW2emcYJzC5F3Ho1HzFzDLLIiU",
+        AnnouncementRootFolderId = Environment.GetEnvironmentVariable("GOOGLE_DRIVE_ANNOUNCEMENT_ROOT_FOLDER_ID")
+            ?? config["GoogleDrive:AnnouncementRootFolderId"]
+            ?? "",
         ServiceAccountJson = Environment.GetEnvironmentVariable("GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON")
             ?? config["GoogleDrive:ServiceAccountJson"],
         ClientId = Environment.GetEnvironmentVariable("GOOGLE_DRIVE_CLIENT_ID")
