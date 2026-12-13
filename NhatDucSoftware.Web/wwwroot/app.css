@@ -157,6 +157,27 @@ a.brand-link:hover,
     font-size: 0.85rem;
 }
 
+.announcement-audience {
+    display: inline-block;
+    margin-left: 0.5rem;
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: #e2e8f0;
+    color: #334155;
+}
+
+.announcement-audience--admin {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.announcement-audience--teacher {
+    background: #dbeafe;
+    color: #1e40af;
+}
+
 .announcement-form {
     display: flex;
     flex-direction: column;

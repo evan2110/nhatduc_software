@@ -19,32 +19,55 @@ public class AnnouncementService
         "image/gif"
     };
 
-    public List<Announcement> GetAll()
+    /// <summary>One page of the posts the viewer may read, newest first.</summary>
+    public AnnouncementPage GetPage(bool viewerIsAdmin, int page, int pageSize)
     {
-        var result = new List<Announcement>();
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var audiences = AnnouncementAudience.VisibleTo(viewerIsAdmin);
+
         using var connection = DbContext.CreateConnection();
         connection.Open();
 
+        int total;
+        using (var count = connection.CreateCommand())
+        {
+            count.CommandText = "SELECT COUNT(*) FROM Announcements WHERE Audience = ANY(@audiences);";
+            count.Parameters.AddWithValue("@audiences", audiences);
+            total = Convert.ToInt32(count.ExecuteScalar());
+        }
+
+        var totalPages = Math.Max(1, (total + pageSize - 1) / pageSize);
+        page = Math.Clamp(page, 1, totalPages);
+
+        var result = new AnnouncementPage { TotalCount = total };
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT Id, Title, Content, (ImageData IS NOT NULL), CreatedAt, CreatedBy FROM Announcements ORDER BY Id DESC;";
+        command.CommandText = @"SELECT Id, Title, Content, (ImageData IS NOT NULL), CreatedAt, CreatedBy, Audience
+FROM Announcements
+WHERE Audience = ANY(@audiences)
+ORDER BY Id DESC
+LIMIT @limit OFFSET @offset;";
+        command.Parameters.AddWithValue("@audiences", audiences);
+        command.Parameters.AddWithValue("@limit", pageSize);
+        command.Parameters.AddWithValue("@offset", (page - 1) * pageSize);
 
         using var reader = command.ExecuteReader();
         while (reader.Read())
         {
-            result.Add(ReadAnnouncement(reader));
+            result.Items.Add(ReadAnnouncement(reader));
         }
 
         return result;
     }
 
-    public AnnouncementImage? GetImage(int id)
+    public AnnouncementImage? GetImage(int id, bool viewerIsAdmin)
     {
         using var connection = DbContext.CreateConnection();
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT ImageData, ImageContentType FROM Announcements WHERE Id = @id AND ImageData IS NOT NULL;";
+        command.CommandText = "SELECT ImageData, ImageContentType FROM Announcements WHERE Id = @id AND ImageData IS NOT NULL AND Audience = ANY(@audiences);";
         command.Parameters.AddWithValue("@id", id);
+        command.Parameters.AddWithValue("@audiences", AnnouncementAudience.VisibleTo(viewerIsAdmin));
 
         using var reader = command.ExecuteReader();
         if (!reader.Read() || reader.IsDBNull(0))
@@ -65,8 +88,14 @@ public class AnnouncementService
         };
     }
 
-    public void Add(string title, string content, byte[]? imageData, string? imageContentType, string? imageFileName, string? createdBy)
+    public void Add(string title, string content, byte[]? imageData, string? imageContentType, string? imageFileName, string? createdBy, string audience = AnnouncementAudience.All)
     {
+        if (!AnnouncementAudience.IsValid(audience))
+        {
+            throw new InvalidOperationException("Người xem không hợp lệ.");
+        }
+
+        audience = AnnouncementAudience.Normalize(audience);
         title = title.Trim();
         content = AnnouncementHtml.Sanitize(content);
         Validate(title, content, imageData, imageContentType);
@@ -75,7 +104,8 @@ public class AnnouncementService
         connection.Open();
 
         using var command = connection.CreateCommand();
-        command.CommandText = "INSERT INTO Announcements (Title, Content, ImageData, ImageContentType, ImageFileName, CreatedAt, CreatedBy) VALUES (@title, @content, @imageData, @imageContentType, @imageFileName, @createdAt, @createdBy);";
+        command.CommandText = "INSERT INTO Announcements (Title, Content, ImageData, ImageContentType, ImageFileName, CreatedAt, CreatedBy, Audience) VALUES (@title, @content, @imageData, @imageContentType, @imageFileName, @createdAt, @createdBy, @audience);";
+        command.Parameters.AddWithValue("@audience", audience);
         command.Parameters.AddWithValue("@title", title);
         command.Parameters.AddWithValue("@content", content);
         command.Parameters.AddWithValue("@imageData", imageData is { Length: > 0 } ? imageData : DBNull.Value);
@@ -145,6 +175,7 @@ public class AnnouncementService
         Content = reader.IsDBNull(2) ? string.Empty : reader.GetString(2),
         HasImage = !reader.IsDBNull(3) && Convert.ToBoolean(reader.GetValue(3)),
         CreatedAt = reader.IsDBNull(4) ? string.Empty : reader.GetValue(4)?.ToString() ?? string.Empty,
-        CreatedBy = reader.IsDBNull(5) ? null : reader.GetString(5)
+        CreatedBy = reader.IsDBNull(5) ? null : reader.GetString(5),
+        Audience = AnnouncementAudience.Normalize(reader.IsDBNull(6) ? null : reader.GetString(6))
     };
 }

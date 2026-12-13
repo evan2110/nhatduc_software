@@ -191,6 +191,10 @@ CREATE TABLE IF NOT EXISTS Announcements (
     CreatedBy TEXT NULL
 );";
         createTable.ExecuteNonQuery();
+
+        using var addAudience = connection.CreateCommand();
+        addAudience.CommandText = "ALTER TABLE Announcements ADD COLUMN IF NOT EXISTS Audience TEXT NOT NULL DEFAULT 'All';";
+        addAudience.ExecuteNonQuery();
     }
 
     private static void MigrateUserPlainPassword(Npgsql.NpgsqlConnection connection)

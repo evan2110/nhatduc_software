@@ -241,9 +241,9 @@ app.UseAntiforgery();
 
 app.MapGet("/health", () => Results.Ok(new { status = "healthy" }));
 
-app.MapGet("/announcements/{id:int}/image", (int id, AnnouncementService announcements) =>
+app.MapGet("/announcements/{id:int}/image", (int id, HttpContext context, AnnouncementService announcements) =>
 {
-    var image = announcements.GetImage(id);
+    var image = announcements.GetImage(id, context.User.IsInRole("Admin"));
     if (image is null)
     {
         return Results.NotFound();

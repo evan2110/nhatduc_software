@@ -54,7 +54,15 @@ else
                             <button class="btn btn-danger btn-sm" @onclick="() => DeleteAnnouncement(item.Id)">Xóa</button>
                         }
                     </div>
-                    <p class="announcement-meta">@FormatCreatedAt(item.CreatedAt)</p>
+                    <p class="announcement-meta">
+                        @FormatCreatedAt(item.CreatedAt)
+                        @if (Session.IsAdmin)
+                        {
+                            <span class="announcement-audience announcement-audience--@item.Audience.ToLowerInvariant()">
+                                Người xem: @AnnouncementAudience.Label(item.Audience)
+                            </span>
+                        }
+                    </p>
                     <div class="announcement-content sun-editor-editable">@((MarkupString)AnnouncementHtml.Sanitize(item.Content))</div>
                     @if (item.HasImage)
                     {
@@ -63,6 +71,7 @@ else
                 </article>
             }
         </div>
+        @RenderPager(_announcementTotal, _announcementPage, ChangeAnnouncementPage, AnnouncementPageSize)
     }
 
     @if (!string.IsNullOrEmpty(_message))
@@ -193,7 +202,7 @@ else
         <div class="modal-backdrop" @onclick="CloseAnnouncementModal">
             <div class="modal-content" @onclick:stopPropagation="true">
                 <h3>Tạo bài thông báo</h3>
-                <p class="text-muted">Bài đăng hiện ở đầu trang Thông báo của giáo viên.</p>
+                <p class="text-muted">Bài đăng hiện ở đầu trang Thông báo của những người được chọn xem.</p>
                 @if (!string.IsNullOrEmpty(_announcementFormMessage))
                 {
                     <div class="alert alert-danger">@_announcementFormMessage</div>
@@ -202,6 +211,15 @@ else
                     <div class="form-group">
                         <label>Tiêu đề</label>
                         <input @bind="_announcementTitle" maxlength="@AnnouncementService.MaxTitleLength" />
+                    </div>
+                    <div class="form-group">
+                        <label>Người xem</label>
+                        <select @bind="_announcementAudience">
+                            @foreach (var audience in AnnouncementAudience.Values)
+                            {
+                                <option value="@audience">@AudienceOptionText(audience)</option>
+                            }
+                        </select>
                     </div>
                     <div class="form-group">
                         <label>Nội dung</label>
@@ -228,7 +246,11 @@ else
 
 @code {
     private TeacherHomeAlertBundle _bundle = new();
+    private const int AnnouncementPageSize = 5;
     private List<Announcement> _announcements = new();
+    private int _announcementTotal;
+    private int _announcementPage = 1;
+    private string _announcementAudience = AnnouncementAudience.All;
     private string? _message;
     private string? _announcementMessage;
     private bool _showAnnouncementModal;
@@ -315,8 +337,31 @@ else
 
     private void LoadAnnouncements()
     {
-        _announcements = AnnouncementService.GetAll();
+        var result = AnnouncementService.GetPage(Session.IsAdmin, _announcementPage, AnnouncementPageSize);
+        _announcements = result.Items;
+        _announcementTotal = result.TotalCount;
+        _announcementPage = Math.Clamp(_announcementPage, 1, PaginationHelper.GetTotalPages(_announcementTotal, AnnouncementPageSize));
     }
+
+    private void ChangeAnnouncementPage(int page)
+    {
+        _announcementPage = page;
+        try
+        {
+            LoadAnnouncements();
+        }
+        catch (Exception ex)
+        {
+            _message = $"Không tải được bài thông báo: {ex.Message}";
+        }
+    }
+
+    private static string AudienceOptionText(string audience) => audience switch
+    {
+        AnnouncementAudience.Admin => "Chỉ Admin",
+        AnnouncementAudience.Teacher => "Chỉ giáo viên (Admin vẫn thấy để quản lý)",
+        _ => "Tất cả (Admin và giáo viên)"
+    };
 
     private void LoadAlerts()
     {
@@ -360,6 +405,7 @@ else
     {
         _announcementTitle = "";
         _announcementContent = "";
+        _announcementAudience = AnnouncementAudience.All;
         _announcementFormMessage = null;
         ClearAnnouncementImage();
         _showAnnouncementModal = true;
@@ -440,7 +486,9 @@ else
                 _announcementImage,
                 _announcementImageType,
                 _announcementImageName,
-                Session.CurrentUser?.Username);
+                Session.CurrentUser?.Username,
+                _announcementAudience);
+            _announcementPage = 1;
             LoadAnnouncements();
             _announcementMessage = "Đã đăng bài thông báo.";
             _showAnnouncementModal = false;
@@ -565,9 +613,9 @@ else
         }
     }
 
-    private RenderFragment RenderPager(int totalItems, int currentPage, Action<int> setPage) => __builder =>
+    private RenderFragment RenderPager(int totalItems, int currentPage, Action<int> setPage, int? pageSize = null) => __builder =>
     {
-        var totalPages = PaginationHelper.GetTotalPages(totalItems, _pageSize);
+        var totalPages = PaginationHelper.GetTotalPages(totalItems, pageSize ?? _pageSize);
         if (totalPages <= 1)
         {
             return;
