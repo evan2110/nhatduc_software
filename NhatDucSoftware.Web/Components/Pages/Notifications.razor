@@ -100,28 +100,69 @@ else
     }
     else
     {
+        <div class="card home-alert-group">
+            <div class="home-alert-header">
+                <h3>Việc cần xử lý</h3>
+            </div>
+            <div class="home-alert-tiles">
+                <button type="button"
+                        class="home-alert-tile home-alert--timesheet @(_openSection == SectionTimesheet ? "active" : "")"
+                        aria-expanded="@(_openSection == SectionTimesheet)"
+                        @onclick="() => ToggleSection(SectionTimesheet)">
+                    <span class="home-alert-tile-label">Thiếu chấm công</span>
+                    <span class="home-alert-count">@_bundle.MissingTimesheets.Count</span>
+                </button>
+                <button type="button"
+                        class="home-alert-tile home-alert--attendance @(_openSection == SectionAttendance ? "active" : "")"
+                        aria-expanded="@(_openSection == SectionAttendance)"
+                        @onclick="() => ToggleSection(SectionAttendance)">
+                    <span class="home-alert-tile-label">Thiếu điểm danh</span>
+                    <span class="home-alert-count">@_bundle.MissingAttendances.Count</span>
+                </button>
+                <button type="button"
+                        class="home-alert-tile home-alert--evaluation @(_openSection == SectionEvaluation ? "active" : "")"
+                        aria-expanded="@(_openSection == SectionEvaluation)"
+                        @onclick="() => ToggleSection(SectionEvaluation)">
+                    <span class="home-alert-tile-label">Nhận xét tháng @_bundle.Month/@_bundle.Year</span>
+                    <span class="home-alert-count" title="Đã nhận xét / tổng học viên">
+                        @_bundle.Evaluations.Count(x => x.HasComment)/@_bundle.Evaluations.Count
+                    </span>
+                </button>
+            </div>
+            @if (_openSection is null)
+            {
+                <p class="home-alert-hint">Bấm vào một mục ở trên để xem chi tiết.</p>
+            }
+        </div>
+
+        @if (_openSection == SectionTimesheet)
+        {
         <div class="card home-alert-card home-alert--timesheet">
             <div class="home-alert-header">
                 <h3>Thiếu chấm công</h3>
-                <span class="home-alert-count">@_bundle.MissingTimesheets.Count</span>
+                <button type="button" class="btn btn-secondary btn-sm" @onclick="() => ToggleSection(null)">Thu gọn</button>
             </div>
             @RenderGapSection(_bundle.MissingTimesheets, _timesheetPage, p => _timesheetPage = p, Session.IsAdmin)
         </div>
+        }
 
+        @if (_openSection == SectionAttendance)
+        {
         <div class="card home-alert-card home-alert--attendance">
             <div class="home-alert-header">
                 <h3>Thiếu điểm danh</h3>
-                <span class="home-alert-count">@_bundle.MissingAttendances.Count</span>
+                <button type="button" class="btn btn-secondary btn-sm" @onclick="() => ToggleSection(null)">Thu gọn</button>
             </div>
             @RenderGapSection(_bundle.MissingAttendances, _attendancePage, p => _attendancePage = p, Session.IsAdmin)
         </div>
+        }
 
+        @if (_openSection == SectionEvaluation)
+        {
         <div class="card home-alert-card home-alert--evaluation">
             <div class="home-alert-header">
                 <h3>Các nhận xét (tháng @_bundle.Month/@_bundle.Year)</h3>
-                <span class="home-alert-count" title="Đã nhận xét / tổng học viên">
-                    @_bundle.Evaluations.Count(x => x.HasComment)/@_bundle.Evaluations.Count
-                </span>
+                <button type="button" class="btn btn-secondary btn-sm" @onclick="() => ToggleSection(null)">Thu gọn</button>
             </div>
             @if (_bundle.Evaluations.Count == 0)
             {
@@ -208,6 +249,7 @@ else
                 }
             }
         </div>
+        }
     }
 
     @if (_selectedAnnouncement is { } detail)
@@ -336,6 +378,16 @@ else
     private int _evaluationPage = 1;
     private int _evaluationClassId;
     private string _evaluationStatus = "all";
+
+    private const string SectionTimesheet = "timesheet";
+    private const string SectionAttendance = "attendance";
+    private const string SectionEvaluation = "evaluation";
+
+    // Only one detail section is shown at a time; null keeps them all collapsed.
+    private string? _openSection;
+
+    private void ToggleSection(string? section) =>
+        _openSection = _openSection == section ? null : section;
 
     private List<TeacherMissingEvaluationAlert> FilteredEvaluations =>
         _bundle.Evaluations
