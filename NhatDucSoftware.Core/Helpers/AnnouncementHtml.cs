@@ -36,6 +36,35 @@ public static class AnnouncementHtml
         return string.IsNullOrWhiteSpace(text);
     }
 
+    private static readonly Regex DataImageSrc = new(
+        @"(<img\b[^>]*?\bsrc\s*=\s*)([""'])data:image/[a-z0-9.+-]+;base64,([A-Za-z0-9+/=\s]+)\2",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    // Images pasted without an upload arrive as base64 data URLs, which Sanitize drops; store them and point at the stored copy.
+    public static string ReplaceDataImages(string? html, Func<byte[], string> save)
+    {
+        if (string.IsNullOrEmpty(html) || !html.Contains("data:image/", StringComparison.OrdinalIgnoreCase))
+        {
+            return html ?? "";
+        }
+
+        return DataImageSrc.Replace(html, match =>
+        {
+            byte[] data;
+            try
+            {
+                data = Convert.FromBase64String(Regex.Replace(match.Groups[3].Value, @"\s", ""));
+            }
+            catch (FormatException)
+            {
+                return match.Value;
+            }
+
+            var url = save(data);
+            return $"{match.Groups[1].Value}\"{url}\"";
+        });
+    }
+
     public static string Sanitize(string? html)
     {
         if (string.IsNullOrWhiteSpace(html))
