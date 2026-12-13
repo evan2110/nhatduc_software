@@ -46,28 +46,29 @@ else
         <div class="announcement-list">
             @foreach (var item in _announcements)
             {
-                <article class="card announcement-card">
+                var excerpt = AnnouncementDisplay.Excerpt(item.Content);
+                <article class="card announcement-card announcement-card--clickable"
+                         role="button" tabindex="0" title="Bấm để xem nội dung"
+                         @onclick="() => OpenAnnouncementDetail(item)">
                     <div class="home-alert-header">
-                        <h3>@item.Title</h3>
+                        <h3>
+                            @item.Title
+                            @if (AnnouncementDisplay.IsNew(item.CreatedAt, DateTime.UtcNow))
+                            {
+                                <span class="announcement-new">New</span>
+                            }
+                        </h3>
                         @if (Session.IsAdmin)
                         {
-                            <button class="btn btn-danger btn-sm" @onclick="() => DeleteAnnouncement(item.Id)">Xóa</button>
+                            <button class="btn btn-danger btn-sm" @onclick="() => DeleteAnnouncement(item.Id)" @onclick:stopPropagation="true">Xóa</button>
                         }
                     </div>
-                    <p class="announcement-meta">
-                        @FormatCreatedAt(item.CreatedAt)
-                        @if (Session.IsAdmin)
-                        {
-                            <span class="announcement-audience announcement-audience--@item.Audience.ToLowerInvariant()">
-                                Người xem: @AnnouncementAudience.Label(item.Audience)
-                            </span>
-                        }
-                    </p>
-                    <div class="announcement-content sun-editor-editable">@((MarkupString)AnnouncementHtml.Sanitize(item.Content))</div>
-                    @if (item.HasImage)
+                    @RenderAnnouncementMeta(item)
+                    @if (!string.IsNullOrEmpty(excerpt))
                     {
-                        <img class="announcement-image" src="@($"/announcements/{item.Id}/image")" alt="@item.Title" />
+                        <p class="announcement-excerpt">@excerpt</p>
                     }
+                    <span class="announcement-more">Xem chi tiết @(item.HasImage ? "(có hình ảnh) " : "")→</span>
                 </article>
             }
         </div>
@@ -197,6 +198,32 @@ else
         </div>
     }
 
+    @if (_selectedAnnouncement is { } detail)
+    {
+        <div class="modal-backdrop" @onclick="CloseAnnouncementDetail">
+            <div class="modal-content announcement-detail" @onclick:stopPropagation="true">
+                <h3>
+                    @detail.Title
+                    @if (AnnouncementDisplay.IsNew(detail.CreatedAt, DateTime.UtcNow))
+                    {
+                        <span class="announcement-new">New</span>
+                    }
+                </h3>
+                @RenderAnnouncementMeta(detail)
+                <div class="announcement-content sun-editor-editable">@((MarkupString)AnnouncementHtml.Sanitize(detail.Content))</div>
+                @if (detail.HasImage)
+                {
+                    <a href="@($"/announcements/{detail.Id}/image")" target="_blank" rel="noopener">
+                        <img class="announcement-image" src="@($"/announcements/{detail.Id}/image")" alt="@detail.Title" />
+                    </a>
+                }
+                <div class="toolbar">
+                    <button class="btn btn-secondary" @onclick="CloseAnnouncementDetail">Đóng</button>
+                </div>
+            </div>
+        </div>
+    }
+
     @if (_showAnnouncementModal)
     {
         <div class="modal-backdrop" @onclick="CloseAnnouncementModal">
@@ -250,6 +277,7 @@ else
     private List<Announcement> _announcements = new();
     private int _announcementTotal;
     private int _announcementPage = 1;
+    private Announcement? _selectedAnnouncement;
     private string _announcementAudience = AnnouncementAudience.All;
     private string? _message;
     private string? _announcementMessage;
@@ -516,15 +544,22 @@ else
         }
     }
 
-    private static string FormatCreatedAt(string value)
-    {
-        if (DateTime.TryParse(value, null, System.Globalization.DateTimeStyles.RoundtripKind, out var parsed))
-        {
-            return parsed.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
-        }
+    private void OpenAnnouncementDetail(Announcement item) => _selectedAnnouncement = item;
 
-        return value;
-    }
+    private void CloseAnnouncementDetail() => _selectedAnnouncement = null;
+
+    private RenderFragment RenderAnnouncementMeta(Announcement item) => __builder =>
+    {
+        <p class="announcement-meta">
+            @AnnouncementDisplay.FormatCreatedAt(item.CreatedAt)
+            @if (Session.IsAdmin)
+            {
+                <span class="announcement-audience announcement-audience--@item.Audience.ToLowerInvariant()">
+                    Người xem: @AnnouncementAudience.Label(item.Audience)
+                </span>
+            }
+        </p>
+    };
 
     private void ResetPages()
     {

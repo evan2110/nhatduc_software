@@ -157,6 +157,51 @@ a.brand-link:hover,
     font-size: 0.85rem;
 }
 
+.announcement-card--clickable {
+    cursor: pointer;
+    transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.announcement-card--clickable:hover,
+.announcement-card--clickable:focus-visible {
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+    transform: translateY(-1px);
+    outline: none;
+}
+
+.announcement-excerpt {
+    margin: 0 0 0.5rem;
+    color: #334155;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.announcement-more {
+    color: var(--primary);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.announcement-new {
+    display: inline-block;
+    margin-left: 0.4rem;
+    padding: 0.05rem 0.45rem;
+    border-radius: 999px;
+    background: #dc2626;
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    vertical-align: middle;
+    text-transform: uppercase;
+}
+
+.announcement-detail .announcement-image {
+    margin-bottom: 1rem;
+}
+
 .announcement-audience {
     display: inline-block;
     margin-left: 0.5rem;
