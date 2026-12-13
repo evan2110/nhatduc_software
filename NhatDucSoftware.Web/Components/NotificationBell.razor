@@ -1,0 +1,151 @@
+@implements IDisposable
+@inject UserSession Session
+@inject AnnouncementService AnnouncementService
+@inject AnnouncementBellState BellState
+@inject NavigationManager Nav
+
+@if (Session.IsAuthenticated)
+{
+    <div class="notification-bell">
+        <button type="button"
+                class="notification-bell-button @(_unread.TotalCount > 0 ? "notification-bell--ringing" : "")"
+                title="@(_unread.TotalCount > 0 ? $"{_unread.TotalCount} thông báo mới" : "Không có thông báo mới")"
+                aria-label="Thông báo"
+                aria-expanded="@(_open ? "true" : "false")"
+                @onclick="Toggle">
+            <svg class="notification-bell-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-1.7 1.7A1 1 0 0 0 4 19.4h16a1 1 0 0 0 .7-1.7L19 16Z" />
+            </svg>
+            @if (_unread.TotalCount > 0)
+            {
+                <span class="notification-bell-badge">@(_unread.TotalCount > 99 ? "99+" : _unread.TotalCount.ToString())</span>
+            }
+        </button>
+
+        @if (_open)
+        {
+            <div class="notification-bell-backdrop" @onclick="Close"></div>
+            <div class="notification-bell-panel" role="dialog" aria-label="Thông báo mới">
+                <div class="notification-bell-panel-header">
+                    <strong>Thông báo mới</strong>
+                    @if (_unread.TotalCount > 0)
+                    {
+                        <span class="text-muted">@_unread.TotalCount chưa xem</span>
+                    }
+                </div>
+                @if (_unread.Items.Count == 0)
+                {
+                    <p class="notification-bell-empty">Bạn đã xem hết thông báo.</p>
+                }
+                else
+                {
+                    <ul class="notification-bell-list">
+                        @foreach (var item in _unread.Items)
+                        {
+                            var memo = AnnouncementDisplay.Excerpt(item.Content, 90);
+                            <li>
+                                <button type="button" class="notification-bell-item" @onclick="() => OpenAnnouncement(item.Id)">
+                                    <span class="notification-bell-item-title">@item.Title</span>
+                                    @if (!string.IsNullOrEmpty(memo))
+                                    {
+                                        <span class="notification-bell-item-memo">@memo</span>
+                                    }
+                                    else if (item.HasImage || item.Content.Contains("<img", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <span class="notification-bell-item-memo">(Hình ảnh)</span>
+                                    }
+                                    <span class="notification-bell-item-time">@AnnouncementDisplay.FormatCreatedAt(item.CreatedAt)</span>
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                }
+                <a class="notification-bell-all" href="/notifications" @onclick="Close">Xem tất cả thông báo →</a>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private const int MaxItems = 8;
+    private static readonly TimeSpan RefreshEvery = TimeSpan.FromMinutes(1);
+
+    private UnreadAnnouncements _unread = new();
+    private bool _open;
+    private Timer? _timer;
+
+    protected override void OnInitialized()
+    {
+        if (!Session.IsAuthenticated)
+        {
+            return;
+        }
+
+        Load();
+        BellState.Changed += OnChanged;
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        // OnAfterRender runs only once interactive; pick up posts written while the page stays open.
+        if (firstRender && Session.IsAuthenticated)
+        {
+            _timer = new Timer(_ => OnChanged(), null, RefreshEvery, RefreshEvery);
+        }
+    }
+
+    private void Load()
+    {
+        var user = Session.CurrentUser;
+        if (user is null)
+        {
+            _unread = new();
+            return;
+        }
+
+        try
+        {
+            _unread = AnnouncementService.GetUnread(Session.IsAdmin, user.Id, user.Username, MaxItems);
+        }
+        catch (Exception)
+        {
+            // The bell must never break the page around it.
+            _unread = new();
+        }
+    }
+
+    private void OnChanged()
+    {
+        _ = InvokeAsync(() =>
+        {
+            Load();
+            StateHasChanged();
+        });
+    }
+
+    private void Toggle()
+    {
+        _open = !_open;
+        if (_open)
+        {
+            Load();
+        }
+    }
+
+    private void Close() => _open = false;
+
+    private void OpenAnnouncement(int id)
+    {
+        _open = false;
+        if (!BellState.TryOpenOnPage(id))
+        {
+            Nav.NavigateTo($"/notifications?announcement={id}");
+        }
+    }
+
+    public void Dispose()
+    {
+        BellState.Changed -= OnChanged;
+        _timer?.Dispose();
+    }
+}

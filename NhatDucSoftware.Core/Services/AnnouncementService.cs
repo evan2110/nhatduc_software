@@ -59,6 +59,84 @@ LIMIT @limit OFFSET @offset;";
         return result;
     }
 
+    /// <summary>One post the viewer may read, or null.</summary>
+    public Announcement? GetById(int id, bool viewerIsAdmin)
+    {
+        using var connection = DbContext.CreateConnection();
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = @"SELECT Id, Title, Content, (ImageData IS NOT NULL), CreatedAt, CreatedBy, Audience
+FROM Announcements
+WHERE Id = @id AND Audience = ANY(@audiences);";
+        command.Parameters.AddWithValue("@id", id);
+        command.Parameters.AddWithValue("@audiences", AnnouncementAudience.VisibleTo(viewerIsAdmin));
+
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? ReadAnnouncement(reader) : null;
+    }
+
+    private const string UnreadFilter = @"FROM Announcements a
+WHERE a.Audience = ANY(@audiences)
+  AND (a.CreatedBy IS NULL OR LOWER(TRIM(a.CreatedBy)) <> LOWER(@username))
+  AND NOT EXISTS (SELECT 1 FROM AnnouncementReads r WHERE r.AnnouncementId = a.Id AND r.UserId = @userId)";
+
+    /// <summary>Posts the viewer may read but has not opened, leaving out their own posts. Newest first, at most maxItems.</summary>
+    public UnreadAnnouncements GetUnread(bool viewerIsAdmin, int userId, string? username, int maxItems)
+    {
+        var result = new UnreadAnnouncements();
+        using var connection = DbContext.CreateConnection();
+        connection.Open();
+
+        using (var count = connection.CreateCommand())
+        {
+            count.CommandText = "SELECT COUNT(*) " + UnreadFilter + ";";
+            AddUnreadParameters(count, viewerIsAdmin, userId, username);
+            result.TotalCount = Convert.ToInt32(count.ExecuteScalar());
+        }
+
+        if (result.TotalCount == 0)
+        {
+            return result;
+        }
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT a.Id, a.Title, a.Content, (a.ImageData IS NOT NULL), a.CreatedAt, a.CreatedBy, a.Audience "
+            + UnreadFilter + " ORDER BY a.Id DESC LIMIT @limit;";
+        AddUnreadParameters(command, viewerIsAdmin, userId, username);
+        command.Parameters.AddWithValue("@limit", Math.Clamp(maxItems, 1, 50));
+
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            result.Items.Add(ReadAnnouncement(reader));
+        }
+
+        return result;
+    }
+
+    public void MarkRead(int announcementId, int userId)
+    {
+        using var connection = DbContext.CreateConnection();
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = @"INSERT INTO AnnouncementReads (AnnouncementId, UserId, ReadAt)
+SELECT @id, @userId, @readAt WHERE EXISTS (SELECT 1 FROM Announcements WHERE Id = @id)
+ON CONFLICT (AnnouncementId, UserId) DO NOTHING;";
+        command.Parameters.AddWithValue("@id", (long)announcementId);
+        command.Parameters.AddWithValue("@userId", (long)userId);
+        command.Parameters.AddWithValue("@readAt", DateTime.UtcNow.ToString("o"));
+        command.ExecuteNonQuery();
+    }
+
+    private static void AddUnreadParameters(Npgsql.NpgsqlCommand command, bool viewerIsAdmin, int userId, string? username)
+    {
+        command.Parameters.AddWithValue("@audiences", AnnouncementAudience.VisibleTo(viewerIsAdmin));
+        command.Parameters.AddWithValue("@username", (username ?? "").Trim());
+        command.Parameters.AddWithValue("@userId", (long)userId);
+    }
+
     public AnnouncementImage? GetImage(int id, bool viewerIsAdmin)
     {
         using var connection = DbContext.CreateConnection();

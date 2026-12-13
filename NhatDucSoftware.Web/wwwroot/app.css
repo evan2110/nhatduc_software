@@ -190,6 +190,202 @@ a.brand-link:hover,
     flex-shrink: 0;
 }
 
+/* Notification bell: fixed top-right, under modals (z-index 1000). */
+.notification-bell {
+    position: fixed;
+    top: 1rem;
+    right: 1.5rem;
+    z-index: 300;
+}
+
+.notification-bell-button {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--card-bg);
+    color: #475569;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+}
+
+.notification-bell-button:hover {
+    color: var(--primary);
+}
+
+.notification-bell-icon {
+    width: 22px;
+    height: 22px;
+    fill: currentColor;
+    transform-origin: 50% 10%;
+}
+
+.notification-bell--ringing {
+    color: #f59e0b;
+}
+
+.notification-bell--ringing .notification-bell-icon {
+    animation: notification-bell-ring 2.4s ease-in-out infinite;
+}
+
+@keyframes notification-bell-ring {
+    0%, 55%, 100% { transform: rotate(0); }
+    5% { transform: rotate(18deg); }
+    10% { transform: rotate(-16deg); }
+    15% { transform: rotate(14deg); }
+    20% { transform: rotate(-12deg); }
+    25% { transform: rotate(8deg); }
+    30% { transform: rotate(-6deg); }
+    35% { transform: rotate(3deg); }
+    40% { transform: rotate(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .notification-bell--ringing .notification-bell-icon {
+        animation: none;
+    }
+}
+
+.notification-bell-badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 10px;
+    background: var(--danger);
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 20px;
+    text-align: center;
+    border: 2px solid #fff;
+    box-sizing: content-box;
+}
+
+.notification-bell-backdrop {
+    position: fixed;
+    inset: 0;
+}
+
+.notification-bell-panel {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    right: 0;
+    width: 340px;
+    max-width: calc(100vw - 2rem);
+    max-height: 70vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+    overflow: hidden;
+}
+
+.notification-bell-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.9rem;
+}
+
+.notification-bell-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+}
+
+.notification-bell-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    width: 100%;
+    padding: 0.7rem 1rem;
+    border: 0;
+    border-bottom: 1px solid #e2e8f0;
+    background: #eff6ff;
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+    color: inherit;
+}
+
+.notification-bell-item:hover {
+    background: #dbeafe;
+}
+
+.notification-bell-item-title {
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.notification-bell-item-memo {
+    font-size: 0.82rem;
+    color: #475569;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.notification-bell-item-time {
+    font-size: 0.75rem;
+    color: #64748b;
+}
+
+.notification-bell-empty {
+    margin: 0;
+    padding: 1rem;
+    color: #64748b;
+    font-size: 0.9rem;
+}
+
+.notification-bell-all {
+    padding: 0.65rem 1rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--primary);
+    text-decoration: none;
+    text-align: center;
+    border-top: 1px solid var(--border);
+}
+
+@media (min-width: 769px) {
+    /* Keep page content clear of the fixed bell. */
+    .app-shell .main-content {
+        padding-right: calc(2rem + 52px);
+    }
+}
+
+@media (max-width: 768px) {
+    /* Sits at the right of the sticky mobile header; under the open sidebar and its overlay. */
+    .notification-bell {
+        top: calc(env(safe-area-inset-top, 0px) + (var(--header-height) - 40px) / 2);
+        right: 0.75rem;
+        z-index: 160;
+    }
+
+    .notification-bell-button {
+        width: 40px;
+        height: 40px;
+    }
+
+    .app-shell .mobile-header {
+        padding-right: calc(1rem + 48px);
+    }
+}
+
 .announcement-new {
     display: inline-block;
     margin-left: 0.4rem;

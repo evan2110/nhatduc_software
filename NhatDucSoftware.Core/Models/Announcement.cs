@@ -17,6 +17,13 @@ public class AnnouncementPage
     public int TotalCount { get; set; }
 }
 
+/// <summary>Posts the user has not opened yet: the newest few, and how many there are in all.</summary>
+public class UnreadAnnouncements
+{
+    public List<Announcement> Items { get; set; } = [];
+    public int TotalCount { get; set; }
+}
+
 public class AnnouncementImage
 {
     public byte[] Data { get; set; } = [];

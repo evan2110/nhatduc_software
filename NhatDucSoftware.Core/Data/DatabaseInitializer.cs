@@ -195,6 +195,17 @@ CREATE TABLE IF NOT EXISTS Announcements (
         using var addAudience = connection.CreateCommand();
         addAudience.CommandText = "ALTER TABLE Announcements ADD COLUMN IF NOT EXISTS Audience TEXT NOT NULL DEFAULT 'All';";
         addAudience.ExecuteNonQuery();
+
+        // Which user has opened which post, for the notification bell.
+        using var createReads = connection.CreateCommand();
+        createReads.CommandText = @"
+CREATE TABLE IF NOT EXISTS AnnouncementReads (
+    AnnouncementId BIGINT NOT NULL REFERENCES Announcements(Id) ON DELETE CASCADE,
+    UserId BIGINT NOT NULL,
+    ReadAt TEXT NOT NULL,
+    PRIMARY KEY (AnnouncementId, UserId)
+);";
+        createReads.ExecuteNonQuery();
     }
 
     private static void MigrateUserPlainPassword(Npgsql.NpgsqlConnection connection)

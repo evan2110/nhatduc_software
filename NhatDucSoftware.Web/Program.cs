@@ -137,6 +137,7 @@ builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<UserSession>();
 builder.Services.AddScoped<LoadingService>();
+builder.Services.AddScoped<AnnouncementBellState>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<StudentService>();
 builder.Services.AddScoped<CourseService>();

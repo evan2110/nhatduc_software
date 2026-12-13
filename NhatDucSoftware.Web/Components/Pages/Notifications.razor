@@ -6,6 +6,8 @@
 @inject TeacherHomeAlertService AlertService
 @inject AnnouncementService AnnouncementService
 @inject HomeworkMediaService MediaService
+@inject AnnouncementBellState BellState
+@implements IDisposable
 @inject TeacherService TeacherService
 @inject LoadingService Loading
 @inject NavigationManager Nav
@@ -381,6 +383,52 @@ else
         }
     }
 
+    private IDisposable? _bellRegistration;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Runs only once interactive, so a post is marked read by a real visit, not by prerendering.
+        if (!firstRender || !Session.IsAuthenticated)
+        {
+            return;
+        }
+
+        _bellRegistration = BellState.RegisterPage(id => _ = InvokeAsync(() => ShowAnnouncementById(id)));
+
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Nav.Uri).Query);
+        if (query.TryGetValue("announcement", out var value) && int.TryParse(value, out var id))
+        {
+            await ShowAnnouncementById(id);
+        }
+    }
+
+    // Opens a post from the bell or a link, even when it is not on the page of the list being shown.
+    private Task ShowAnnouncementById(int id)
+    {
+        try
+        {
+            var item = _announcements.FirstOrDefault(a => a.Id == id)
+                ?? AnnouncementService.GetById(id, Session.IsAdmin);
+            if (item is null)
+            {
+                _message = "Không tìm thấy bài thông báo, hoặc bạn không có quyền xem.";
+            }
+            else
+            {
+                OpenAnnouncementDetail(item);
+            }
+        }
+        catch (Exception ex)
+        {
+            _message = $"Không mở được bài thông báo: {ex.Message}";
+        }
+
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    public void Dispose() => _bellRegistration?.Dispose();
+
     private void LoadPageData()
     {
         string? announcementError = null;
@@ -599,6 +647,7 @@ else
             }
 
             LoadAnnouncements();
+            BellState.NotifyChanged();
             _showAnnouncementModal = false;
             _editingAnnouncementId = null;
             ClearAnnouncementImage();
@@ -630,6 +679,7 @@ else
         {
             AnnouncementService.Delete(id);
             LoadAnnouncements();
+            BellState.NotifyChanged();
             _announcementMessage = "Đã xóa bài thông báo.";
         }
         catch (Exception ex)
@@ -638,7 +688,24 @@ else
         }
     }
 
-    private void OpenAnnouncementDetail(Announcement item) => _selectedAnnouncement = item;
+    private void OpenAnnouncementDetail(Announcement item)
+    {
+        _selectedAnnouncement = item;
+        if (Session.CurrentUser is not { } user)
+        {
+            return;
+        }
+
+        try
+        {
+            AnnouncementService.MarkRead(item.Id, user.Id);
+            BellState.NotifyChanged();
+        }
+        catch (Exception)
+        {
+            // Failing to record the read only leaves the bell count as it was; the post still opens.
+        }
+    }
 
     private void CloseAnnouncementDetail() => _selectedAnnouncement = null;
 
