@@ -46,6 +46,9 @@ public static class SeasonalThemes
 {
     private static readonly ChineseLunisolarCalendar Lunar = new();
 
+    /// <summary>Ngày thành lập công ty, dùng cho chủ đề sinh nhật.</summary>
+    public static readonly DateTime CompanyFounded = new(2025, 6, 2);
+
     public static IReadOnlyList<SeasonalTheme> All { get; } =
     [
         new("tet", "Tết Nguyên đán", 100, "mai", "23 tháng Chạp – mùng 10 tháng Giêng (âm lịch)"),
@@ -56,6 +59,7 @@ public static class SeasonalThemes
         new("xmas", "Giáng sinh", 60, "snow", "18/12 – 26/12"),
         new("women", "Ngày Phụ nữ 8/3 và 20/10", 50, "heart", "5/3 – 8/3 và 17/10 – 20/10"),
         new("kids", "Thiếu nhi 1/6", 50, "confetti", "28/5 – 1/6"),
+        new("birthday", "Sinh nhật công ty 2/6", 55, "balloon", "2/6 – 8/6"),
         new("school", "Khai giảng", 40, "leaf", "25/8 – 10/9"),
     ];
 
@@ -76,6 +80,7 @@ public static class SeasonalThemes
             W("women", D(3, 5), D(3, 8)),
             W("national", D(4, 27), D(5, 1)),
             W("kids", D(5, 28), D(6, 1)),
+            W("birthday", D(6, 2), D(6, 8)),
             W("school", D(8, 25), D(9, 10)),
             W("national", D(8, 30), D(9, 2)),
             W("midautumn", LunarToSolar(year, 8, 10), LunarToSolar(year, 8, 16)),
@@ -145,6 +150,16 @@ public static class SeasonalThemes
                     : new("Chúc mừng ngày 8/3", "Quốc tế Phụ nữ: gửi lời chúc tốt đẹp nhất tới các cô, các chị và các bạn nữ", "Mừng ngày 8/3");
             case "kids":
                 return new("Chúc các bạn nhỏ vui khỏe", "Quốc tế Thiếu nhi 1/6", "Mừng ngày 1/6");
+            case "birthday":
+            {
+                // Sau tháng 6 (admin bật thủ công) thì chúc cho lần sinh nhật năm sau.
+                var year = today.Month > 6 ? today.Year + 1 : today.Year;
+                var age = Math.Max(year - CompanyFounded.Year, 1);
+                return new(
+                    $"Mừng sinh nhật Nhật Đức tròn {age} tuổi",
+                    $"Thành lập 2/6/{CompanyFounded.Year}. Cảm ơn thầy cô, học viên và phụ huynh đã luôn đồng hành cùng trung tâm",
+                    $"Sinh nhật Nhật Đức {age} tuổi");
+            }
             case "national":
                 return today.Month is >= 3 and <= 7
                     ? new("Mừng 30/4 – 1/5", "Kỷ niệm ngày Giải phóng miền Nam, thống nhất đất nước và Quốc tế Lao động", "Mừng 30/4 – 1/5")

@@ -57,6 +57,11 @@
     --sidebar-bg: #1e3a8a; --sidebar-text: #fefce8; --content-bg: #fffbeb;
     --banner-from: #c2410c; --banner-to: #1d4ed8;
 }
+[data-theme="birthday"] {
+    --primary: #7c3aed; --primary-dark: #6d28d9; --accent: #fbbf24;
+    --sidebar-bg: #3b0764; --sidebar-text: #f5f3ff; --content-bg: #faf7ff;
+    --banner-from: #db2777; --banner-to: #6d28d9;
+}
 [data-theme="school"] {
     --primary: #0369a1; --primary-dark: #075985; --accent: #facc15;
     --sidebar-bg: #0c3b5e; --sidebar-text: #e0f2fe; --content-bg: #f0f9ff;
@@ -150,6 +155,17 @@ html.fx-off .theme-fx-toggle .when-off { display: inline; }
     from { transform: translate3d(0, 0, 0) rotate(0deg); }
     to { transform: translate3d(var(--dx), calc(100vh + 80px), 0) rotate(300deg); }
 }
+/* Bóng bay thì bay lên, lắc nhẹ thay vì xoay */
+.theme-fx[data-fx="balloon"] i {
+    top: auto;
+    bottom: -60px;
+    animation-name: nd-theme-rise;
+}
+@keyframes nd-theme-rise {
+    0% { transform: translate3d(0, 0, 0) rotate(-6deg); }
+    50% { transform: translate3d(calc(var(--dx) / 2), calc(-50vh - 40px), 0) rotate(6deg); }
+    100% { transform: translate3d(var(--dx), calc(-100vh - 120px), 0) rotate(-6deg); }
+}
 html.fx-off .theme-fx { display: none; }
 @media (prefers-reduced-motion: reduce) {
     .theme-fx { display: none; }
@@ -182,6 +198,9 @@ html.fx-off .theme-fx { display: none; }
 }
 [data-fx="confetti"] {
     --fx-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='6' y='4' width='10' height='18' rx='2' fill='%23f97316'/%3E%3Crect x='22' y='10' width='10' height='18' rx='2' fill='%2322c55e' transform='rotate(25 27 19)'/%3E%3Crect x='12' y='22' width='10' height='16' rx='2' fill='%233b82f6' transform='rotate(-20 17 30)'/%3E%3C/svg%3E");
+}
+[data-fx="balloon"] {
+    --fx-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M14 27q2 6-1 12M27 24q-1 7 2 15' stroke='%23a78bfa' stroke-width='1.2' fill='none'/%3E%3Cellipse cx='14' cy='15' rx='8' ry='10' fill='%23ec4899'/%3E%3Cellipse cx='27' cy='13' rx='7' ry='9' fill='%23fbbf24'/%3E%3Cellipse cx='11' cy='11' rx='2' ry='3' fill='%23fff' opacity='.5'/%3E%3Cellipse cx='25' cy='10' rx='1.8' ry='2.6' fill='%23fff' opacity='.5'/%3E%3C/svg%3E");
 }
 .theme-fx i,
 .theme-banner-art { background-image: var(--fx-img); }

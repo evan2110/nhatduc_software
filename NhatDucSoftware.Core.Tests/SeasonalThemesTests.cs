@@ -32,6 +32,8 @@ public class SeasonalThemesTests
     [InlineData(2027, 3, 8, "women")]
     [InlineData(2027, 10, 20, "women")]
     [InlineData(2027, 6, 1, "kids")]
+    [InlineData(2027, 6, 2, "birthday")]
+    [InlineData(2027, 6, 8, "birthday")]
     [InlineData(2027, 8, 26, "school")]
     public void ForDate_PicksTheOccasion(int y, int m, int d, string expected)
     {
@@ -90,6 +92,17 @@ public class SeasonalThemesTests
         Assert.Equal("Xuân Đinh Mùi 2027", SeasonalThemes.Greeting(tet, new DateTime(2026, 12, 20), false).Ribbon);
         Assert.Equal("Xuân Đinh Mùi 2027", SeasonalThemes.Greeting(tet, new DateTime(2027, 2, 6), false).Ribbon);
         Assert.Equal("Bính Ngọ", SeasonalThemes.CanChi(2026));
+    }
+
+    [Fact]
+    public void BirthdayGreeting_CountsYearsSinceFounding()
+    {
+        var birthday = SeasonalThemes.Find("birthday")!;
+
+        Assert.Equal("Sinh nhật Nhật Đức 1 tuổi", SeasonalThemes.Greeting(birthday, new DateTime(2026, 6, 2), false).Ribbon);
+        Assert.Equal("Sinh nhật Nhật Đức 2 tuổi", SeasonalThemes.Greeting(birthday, new DateTime(2027, 6, 5), false).Ribbon);
+        // Admin bật thủ công từ tháng 12/2026: chúc cho sinh nhật 2/6/2027.
+        Assert.Equal("Sinh nhật Nhật Đức 2 tuổi", SeasonalThemes.Greeting(birthday, new DateTime(2026, 12, 20), false).Ribbon);
     }
 
     [Fact]
