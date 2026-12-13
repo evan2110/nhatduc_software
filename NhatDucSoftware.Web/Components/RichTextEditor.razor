@@ -23,6 +23,9 @@
     [Parameter] public string MinHeight { get; set; } = "120px";
     [Parameter] public string MaxHeight { get; set; } = "260px";
 
+    // Content shown when the editor opens, e.g. a post being edited.
+    [Parameter] public string? InitialHtml { get; set; }
+
     // Receives the image bytes and returns the URL to show in the content. Leave unset to allow image links only.
     [Parameter] public Func<byte[], Task<string>>? ImageUploader { get; set; }
 
@@ -46,6 +49,7 @@
                 maxCharCount = MaxCharCount,
                 minHeight = MinHeight,
                 maxHeight = MaxHeight,
+                html = InitialHtml,
                 imageUpload = ImageUploader is not null
             };
             await JS.InvokeVoidAsync("announcementEditor.create", surface, options, _self);

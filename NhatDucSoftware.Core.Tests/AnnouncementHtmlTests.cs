@@ -21,6 +21,19 @@ public class AnnouncementHtmlTests
         Assert.False(AnnouncementHtml.IsBlank(clean));
     }
 
+    [Theory]
+    [InlineData("nhatduc", "nhatduc", true)]
+    [InlineData("NhatDuc ", "nhatduc", true)]
+    [InlineData("nhatduc", "admin2", false)]
+    [InlineData(null, "nhatduc", false)]
+    [InlineData("nhatduc", null, false)]
+    public void OnlyTheAuthor_MayEdit(string? createdBy, string? username, bool expected)
+    {
+        var post = new NhatDucSoftware.Core.Models.Announcement { CreatedBy = createdBy };
+
+        Assert.Equal(expected, NhatDucSoftware.Core.Services.AnnouncementService.IsAuthor(post, username));
+    }
+
     [Fact]
     public void HtmlWithoutDataImages_IsUnchanged()
     {

@@ -184,6 +184,12 @@ a.brand-link:hover,
     font-weight: 600;
 }
 
+.announcement-actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+
 .announcement-new {
     display: inline-block;
     margin-left: 0.4rem;

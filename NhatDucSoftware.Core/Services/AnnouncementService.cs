@@ -116,6 +116,60 @@ LIMIT @limit OFFSET @offset;";
         command.ExecuteNonQuery();
     }
 
+    public static bool IsAuthor(Announcement announcement, string? username) =>
+        !string.IsNullOrWhiteSpace(username)
+        && !string.IsNullOrWhiteSpace(announcement.CreatedBy)
+        && string.Equals(announcement.CreatedBy.Trim(), username.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Changes a post; only its author may. A new image replaces the old one; removeImage drops it; otherwise the image stays.
+    /// </summary>
+    public void Update(int id, string title, string content, byte[]? imageData, string? imageContentType, string? imageFileName, bool removeImage, string? editor, string audience)
+    {
+        if (string.IsNullOrWhiteSpace(editor))
+        {
+            throw new InvalidOperationException("Chỉ người đăng bài mới được sửa.");
+        }
+
+        if (!AnnouncementAudience.IsValid(audience))
+        {
+            throw new InvalidOperationException("Người xem không hợp lệ.");
+        }
+
+        audience = AnnouncementAudience.Normalize(audience);
+        title = title.Trim();
+        content = AnnouncementHtml.Sanitize(content);
+        Validate(title, content, imageData, imageContentType);
+
+        var newImage = imageData is { Length: > 0 };
+        using var connection = DbContext.CreateConnection();
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = newImage || removeImage
+            ? @"UPDATE Announcements SET Title = @title, Content = @content, Audience = @audience,
+    ImageData = @imageData, ImageContentType = @imageContentType, ImageFileName = @imageFileName
+WHERE Id = @id AND LOWER(TRIM(CreatedBy)) = LOWER(@editor);"
+            : @"UPDATE Announcements SET Title = @title, Content = @content, Audience = @audience
+WHERE Id = @id AND LOWER(TRIM(CreatedBy)) = LOWER(@editor);";
+        command.Parameters.AddWithValue("@id", id);
+        command.Parameters.AddWithValue("@editor", editor.Trim());
+        command.Parameters.AddWithValue("@title", title);
+        command.Parameters.AddWithValue("@content", content);
+        command.Parameters.AddWithValue("@audience", audience);
+        if (newImage || removeImage)
+        {
+            command.Parameters.AddWithValue("@imageData", newImage ? imageData! : DBNull.Value);
+            command.Parameters.AddWithValue("@imageContentType", newImage ? imageContentType! : DBNull.Value);
+            command.Parameters.AddWithValue("@imageFileName", newImage && !string.IsNullOrWhiteSpace(imageFileName) ? imageFileName.Trim() : DBNull.Value);
+        }
+
+        if (command.ExecuteNonQuery() == 0)
+        {
+            throw new InvalidOperationException("Không tìm thấy bài thông báo, hoặc bạn không phải người đăng bài.");
+        }
+    }
+
     public void Delete(int id)
     {
         using var connection = DbContext.CreateConnection();
