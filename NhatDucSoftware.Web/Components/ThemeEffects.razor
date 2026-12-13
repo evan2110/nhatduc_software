@@ -1,0 +1,34 @@
+@* Hiệu ứng rơi của chủ đề theo dịp lễ. Chỉ hiện ở trang đăng nhập và trang Thông báo. *@
+@inject ThemeService Theme
+@inject NavigationManager Nav
+
+@if (_effect is not null)
+{
+    <div class="theme-fx" data-fx="@_effect" aria-hidden="true">
+        @foreach (var style in Particles)
+        {
+            <i style="@style"></i>
+        }
+    </div>
+}
+
+@code {
+    private static readonly HashSet<string> Paths = new(StringComparer.OrdinalIgnoreCase) { "", "login", "notifications", "home" };
+
+    // 18 hạt, vị trí cố định để mỗi lần tải trang trông giống nhau và không cần JavaScript.
+    private static readonly string[] Particles = Enumerable.Range(0, 18)
+        .Select(i => FormattableString.Invariant(
+            $"--x:{(i * 53 + 7) % 100}%;--s:{14 + i % 4 * 4}px;--d:{7 + i % 5 * 1.2:0.0}s;--w:{i * 0.6 % 5:0.0}s;--dx:{(i % 2 == 0 ? -1 : 1) * (20 + i * 4)}px"))
+        .ToArray();
+
+    private string? _effect;
+
+    protected override void OnParametersSet()
+    {
+        var path = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/');
+        var theme = Theme.Current;
+        _effect = theme is not null && Theme.Settings.Effects && Paths.Contains(path)
+            ? SeasonalThemes.EffectFor(theme, Theme.Settings)
+            : null;
+    }
+}

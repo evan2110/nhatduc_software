@@ -1,0 +1,38 @@
+@* Banner lời chúc theo dịp lễ, đặt ở đầu trang Thông báo. *@
+@inject ThemeService Theme
+@inject UserSession Session
+@inject NavigationManager Nav
+
+@if (_theme is not null && _greeting is not null)
+{
+    <div class="theme-banner" data-fx="@SeasonalThemes.EffectFor(_theme, Theme.Settings)">
+        <div class="theme-banner-text">
+            <span class="theme-banner-title">@_greeting.Title</span>
+            @if (!string.IsNullOrEmpty(_greeting.Subtitle))
+            {
+                <span class="theme-banner-sub">@_greeting.Subtitle</span>
+            }
+            @if (Theme.Settings.Effects)
+            {
+                <button type="button" class="theme-fx-toggle" onclick="ndToggleFx()">
+                    <span class="when-on">Tắt hiệu ứng</span><span class="when-off">Bật hiệu ứng</span>
+                </button>
+            }
+        </div>
+        <span class="theme-banner-art" aria-hidden="true"></span>
+    </div>
+}
+
+@code {
+    private SeasonalTheme? _theme;
+    private ThemeGreeting? _greeting;
+
+    protected override void OnParametersSet()
+    {
+        var path = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/');
+        var onNotifications = path.Equals("notifications", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("home", StringComparison.OrdinalIgnoreCase);
+        _theme = onNotifications ? Theme.Current : null;
+        _greeting = _theme is null ? null : SeasonalThemes.Greeting(_theme, VietnamDate.Today, Session.IsTeacher);
+    }
+}

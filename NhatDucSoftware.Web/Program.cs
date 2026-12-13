@@ -149,6 +149,7 @@ builder.Services.AddScoped<EvaluationService>();
 builder.Services.AddScoped<HomeworkService>();
 builder.Services.AddScoped<HomeworkMediaService>();
 builder.Services.AddSingleton<NhatDucSoftware.Web.Services.StaticAssetVersion>();
+builder.Services.AddSingleton<ThemeService>();
 builder.Services.AddScoped<HomeworkLinkSubmit>();
 builder.Services.AddSingleton<NhatDucSoftware.Web.Services.HomeworkAutoGradeWorker>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<NhatDucSoftware.Web.Services.HomeworkAutoGradeWorker>());

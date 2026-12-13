@@ -3,6 +3,7 @@
 @attribute [AllowAnonymous]
 @inject UserSession Session
 @inject NavigationManager Nav
+@inject ThemeService Theme
 @using Microsoft.AspNetCore.WebUtilities
 
 <PageTitle>Đăng nhập - Nhat Duc Software</PageTitle>
@@ -10,6 +11,10 @@
 <div class="login-page">
     <div class="login-card">
         <h1>Nhat Duc Software</h1>
+        @if (Theme.Current is { } theme)
+        {
+            <p class="login-greeting">@SeasonalThemes.Greeting(theme, VietnamDate.Today, false).Title</p>
+        }
         @if (_rateLimited)
         {
             <div class="alert alert-danger">Bạn đã thử đăng nhập quá nhiều lần. Vui lòng đợi một phút rồi thử lại.</div>

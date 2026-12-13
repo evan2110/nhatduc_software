@@ -1,5 +1,6 @@
 ﻿@inherits LayoutComponentBase
 @inject UserSession Session
+@inject ThemeService Theme
 
 @if (!Session.IsAuthenticated)
 {
@@ -24,6 +25,10 @@ else
                 <a href="/notifications" class="sidebar-brand brand-link">Nhat Duc Software</a>
                 <label for="sidebar-toggle" class="sidebar-close-btn" aria-label="Đóng menu">✕</label>
             </div>
+            @if (Theme.Current is { } theme)
+            {
+                <div class="theme-ribbon">@SeasonalThemes.Greeting(theme, VietnamDate.Today, Session.IsTeacher).Ribbon</div>
+            }
             <div class="sidebar-user">@Session.CurrentUser!.Role: @Session.CurrentUser.Username</div>
             <nav>
                 @if (Session.IsAdmin)
@@ -39,6 +44,7 @@ else
                     <NavLink href="/admin/teachers">Giáo viên</NavLink>
                     <NavLink href="/admin/teacher-schedules">Thời khóa biểu GV</NavLink>
                     <NavLink href="/admin/payroll">Ngày công</NavLink>
+                    <NavLink href="/admin/settings">Giao diện</NavLink>
                 }
                 @if (Session.IsTeacher)
                 {
@@ -55,11 +61,14 @@ else
         </aside>
         <NotificationBell @rendermode="InteractiveServer" />
         <main class="main-content">
+            <ThemeBanner />
             @Body
             <div class="copyright">Make by Nhật Đức</div>
         </main>
     </div>
 }
+
+<ThemeEffects />
 
 <LoadingOverlay />
 

@@ -1,0 +1,135 @@
+@page "/admin/settings"
+@attribute [Authorize(Roles = "Admin")]
+@rendermode InteractiveServer
+@inject UserSession Session
+@inject ThemeService Theme
+@inject NavigationManager Nav
+
+<PageTitle>Giao diện</PageTitle>
+
+@if (!Session.IsAdmin)
+{
+    <p>Không có quyền truy cập.</p>
+}
+else
+{
+    <h1 class="page-title">Giao diện theo dịp lễ</h1>
+
+    @if (Saved == 1)
+    {
+        <div class="alert alert-success">Đã lưu. Mọi người sẽ thấy giao diện mới khi tải lại trang (chậm nhất sau 5 phút).</div>
+    }
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="alert alert-danger">@_error</div>
+    }
+
+    <div class="theme-settings">
+        <div class="card">
+            <h3>Chủ đề</h3>
+            <div class="theme-option-grid">
+                <button type="button" class="theme-option @(_mode == ThemeSettings.Auto ? "selected" : "")"
+                        @onclick="() => _mode = ThemeSettings.Auto">
+                    <strong>Tự động theo lịch</strong>
+                    <small>Đổi chủ đề theo ngày lễ (giờ Việt Nam). Hôm nay: @(SeasonalThemes.ForDate(_today)?.Name ?? "giao diện mặc định")</small>
+                </button>
+                <button type="button" class="theme-option @(_mode == ThemeSettings.Off ? "selected" : "")"
+                        @onclick="() => _mode = ThemeSettings.Off">
+                    <strong>Tắt</strong>
+                    <small>Luôn dùng giao diện mặc định</small>
+                </button>
+                @foreach (var t in SeasonalThemes.All)
+                {
+                    var id = t.Id;
+                    <button type="button" class="theme-option @(_mode == id ? "selected" : "")" data-theme="@id"
+                            @onclick="() => _mode = id">
+                        <strong>@t.Name</strong>
+                        <span class="theme-swatches" aria-hidden="true">
+                            <span style="background: var(--sidebar-bg)"></span>
+                            <span style="background: var(--banner-from)"></span>
+                            <span style="background: var(--primary)"></span>
+                            <span style="background: var(--accent)"></span>
+                            <span style="background: var(--content-bg); border: 1px solid var(--border-soft)"></span>
+                        </span>
+                        <small>@t.WhenText</small>
+                    </button>
+                }
+            </div>
+            <p class="text-muted">Chọn một chủ đề cụ thể để dùng cố định, bất kể ngày nào.</p>
+        </div>
+
+        <div class="card">
+            <h3>Hiệu ứng</h3>
+            <label class="checkbox-inline">
+                <input type="checkbox" @bind="_effects" />
+                Bật hiệu ứng rơi (chỉ ở trang đăng nhập và trang Thông báo)
+            </label>
+            <p class="text-muted">Mỗi người vẫn tự tắt được trên máy mình bằng nút trên banner. Máy bật chế độ giảm chuyển động sẽ không thấy hiệu ứng.</p>
+
+            <h3>Hoa ngày Tết</h3>
+            <label class="checkbox-inline">
+                <input type="radio" name="tet-flower" checked="@(_tetFlower == ThemeSettings.Mai)"
+                       @onchange="() => _tetFlower = ThemeSettings.Mai" />
+                Hoa mai vàng
+            </label>
+            <label class="checkbox-inline">
+                <input type="radio" name="tet-flower" checked="@(_tetFlower == ThemeSettings.Dao)"
+                       @onchange="() => _tetFlower = ThemeSettings.Dao" />
+                Hoa đào hồng
+            </label>
+        </div>
+
+        <div class="card">
+            <h3>Các dịp sắp tới</h3>
+            <ul class="theme-upcoming">
+                @foreach (var w in SeasonalThemes.Upcoming(_today, 6))
+                {
+                    var now = w.Contains(_today);
+                    <li class="@(now ? "now" : "")">
+                        @w.Theme.Name: @w.Start.ToString("dd/MM/yyyy") – @w.End.ToString("dd/MM/yyyy")@(now ? " (đang diễn ra)" : "")
+                    </li>
+                }
+            </ul>
+        </div>
+
+        <div>
+            <button class="btn btn-primary" @onclick="Save" disabled="@_saving">Lưu</button>
+        </div>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery] public int? Saved { get; set; }
+
+    private readonly DateTime _today = VietnamDate.Today;
+    private string _mode = ThemeSettings.Auto;
+    private bool _effects = true;
+    private string _tetFlower = ThemeSettings.Mai;
+    private bool _saving;
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        var s = Theme.Settings;
+        _mode = s.Mode;
+        _effects = s.Effects;
+        _tetFlower = s.TetFlower;
+    }
+
+    private void Save()
+    {
+        _saving = true;
+        _error = null;
+        try
+        {
+            Theme.Save(new ThemeSettings(_mode, _effects, _tetFlower));
+            // Tải lại cả trang để <html data-theme> nhận chủ đề mới ngay.
+            Nav.NavigateTo("/admin/settings?saved=1", forceLoad: true);
+        }
+        catch (Exception ex)
+        {
+            _error = $"Không lưu được: {ex.Message}";
+            _saving = false;
+        }
+    }
+}

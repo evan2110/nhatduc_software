@@ -1,6 +1,7 @@
 ﻿@inject NhatDucSoftware.Web.Services.StaticAssetVersion Assets
+@inject NhatDucSoftware.Web.Services.ThemeService Theme
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" data-theme="@Theme.Current?.Id">
 
 <head>
     <meta charset="utf-8" />
@@ -9,6 +10,15 @@
     <link rel="icon" href="favicon.ico" type="image/x-icon" />
     <link rel="shortcut icon" href="favicon.ico" type="image/x-icon" />
     <link rel="stylesheet" href="@Assets.For("app.css")" />
+    <link rel="stylesheet" href="@Assets.For("themes.css")" />
+    <script>
+        // Mỗi người tự tắt hiệu ứng rơi trên máy mình (nút trên banner Thông báo).
+        try { if (localStorage.getItem('nd-fx-off') === '1') document.documentElement.classList.add('fx-off'); } catch (e) { }
+        window.ndToggleFx = function () {
+            var off = document.documentElement.classList.toggle('fx-off');
+            try { localStorage.setItem('nd-fx-off', off ? '1' : '0'); } catch (e) { }
+        };
+    </script>
     <link rel="stylesheet" href="@Assets.For("lib/suneditor/suneditor.min.css")" />
     <link rel="stylesheet" href="NhatDucSoftware.Web.styles.css" />
     <HeadOutlet />

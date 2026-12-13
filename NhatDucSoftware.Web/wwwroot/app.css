@@ -9,6 +9,26 @@
     --border: #cbd5e1;
     --danger: #dc2626;
     --success: #16a34a;
+    --accent: #60a5fa;
+    --primary-soft: #dbeafe;
+    --primary-softer: #eff6ff;
+    --primary-ring: rgba(26, 115, 232, 0.35);
+    --sidebar-text-strong: #ffffff;
+    --sidebar-muted: #94a3b8;
+    --sidebar-border: #334155;
+    --sidebar-active-bg: #334155;
+    --sidebar-press: #475569;
+    --sidebar-accent: transparent;
+    --login-bg: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+    --banner-from: #1a73e8;
+    --banner-to: #1557b0;
+    --text: #1e293b;
+    --text-strong: #0f172a;
+    --text-body: #334155;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+    --text-faint: #94a3b8;
+    --border-soft: #e2e8f0;
     --header-height: 56px;
     --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -24,7 +44,7 @@ html, body {
     font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
     margin: 0;
     background: var(--content-bg);
-    color: #1e293b;
+    color: var(--text);
     overflow-x: hidden;
 }
 
@@ -69,7 +89,7 @@ a { color: var(--primary); }
     align-items: center;
     justify-content: space-between;
     padding: 0 1.25rem 1rem;
-    border-bottom: 1px solid #334155;
+    border-bottom: 1px solid var(--sidebar-border);
     margin-bottom: 0.5rem;
 }
 
@@ -91,7 +111,7 @@ a.brand-link:hover,
 
 .home-subtitle {
     margin: -0.5rem 0 1rem;
-    color: #64748b;
+    color: var(--text-muted);
     font-size: 0.95rem;
 }
 
@@ -122,7 +142,7 @@ a.brand-link:hover,
     padding: 0 0.55rem;
     border-radius: 999px;
     background: #e2e8f0;
-    color: #0f172a;
+    color: var(--text-strong);
     font-weight: 700;
     font-size: 0.9rem;
 }
@@ -155,12 +175,12 @@ a.brand-link:hover,
     justify-content: space-between;
     gap: 0.75rem;
     padding: 0.85rem 1rem;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--border-soft);
     border-radius: 8px;
     background: #fff;
     font: inherit;
     font-weight: 600;
-    color: #1e293b;
+    color: var(--text);
     text-align: left;
     cursor: pointer;
     transition: background 0.15s, box-shadow 0.15s;
@@ -177,7 +197,7 @@ a.brand-link:hover,
 
 .home-alert-hint {
     margin: 0.75rem 0 0;
-    color: #64748b;
+    color: var(--text-muted);
     font-size: 0.9rem;
 }
 
@@ -191,7 +211,7 @@ a.brand-link:hover,
 
 .announcement-meta {
     margin: 0 0 0.75rem;
-    color: #64748b;
+    color: var(--text-muted);
     font-size: 0.85rem;
 }
 
@@ -209,7 +229,7 @@ a.brand-link:hover,
 
 .announcement-excerpt {
     margin: 0 0 0.5rem;
-    color: #334155;
+    color: var(--text-body);
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -243,7 +263,7 @@ a.brand-link:hover,
     border: 1px solid var(--border);
     border-radius: 50%;
     background: var(--card-bg);
-    color: #475569;
+    color: var(--text-secondary);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -351,8 +371,8 @@ a.brand-link:hover,
     width: 100%;
     padding: 0.7rem 1rem;
     border: 0;
-    border-bottom: 1px solid #e2e8f0;
-    background: #eff6ff;
+    border-bottom: 1px solid var(--border-soft);
+    background: var(--primary-softer);
     text-align: left;
     cursor: pointer;
     font: inherit;
@@ -360,7 +380,7 @@ a.brand-link:hover,
 }
 
 .notification-bell-item:hover {
-    background: #dbeafe;
+    background: var(--primary-soft);
 }
 
 .notification-bell-item-title {
@@ -370,7 +390,7 @@ a.brand-link:hover,
 
 .notification-bell-item-memo {
     font-size: 0.82rem;
-    color: #475569;
+    color: var(--text-secondary);
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -379,13 +399,13 @@ a.brand-link:hover,
 
 .notification-bell-item-time {
     font-size: 0.75rem;
-    color: #64748b;
+    color: var(--text-muted);
 }
 
 .notification-bell-empty {
     margin: 0;
     padding: 1rem;
-    color: #64748b;
+    color: var(--text-muted);
     font-size: 0.9rem;
 }
 
@@ -450,7 +470,7 @@ a.brand-link:hover,
     font-size: 0.75rem;
     font-weight: 600;
     background: #e2e8f0;
-    color: #334155;
+    color: var(--text-body);
 }
 
 .announcement-audience--admin {
@@ -527,7 +547,7 @@ a.brand-link:hover,
 .sidebar-user {
     padding: 0.5rem 1.25rem 1rem;
     font-size: 0.85rem;
-    color: #94a3b8;
+    color: var(--sidebar-muted);
 }
 
 .sidebar nav a {
@@ -543,8 +563,12 @@ a.brand-link:hover,
 
 .sidebar nav a:hover,
 .sidebar nav a.active {
-    background: #334155;
-    color: #fff;
+    background: var(--sidebar-active-bg);
+    color: var(--sidebar-text-strong);
+}
+
+.sidebar nav a.active {
+    box-shadow: inset 3px 0 0 var(--sidebar-accent);
 }
 
 .main-content {
@@ -622,7 +646,7 @@ a.brand-link:hover,
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #94a3b8;
+    color: var(--text-faint);
     font-size: 0.85rem;
     border-style: dashed;
 }
@@ -709,7 +733,7 @@ a.brand-link:hover,
 .teacher-role-option small {
     display: block;
     margin-top: 0.1rem;
-    color: #64748b;
+    color: var(--text-muted);
     font-weight: 400;
     font-size: 0.8rem;
 }
@@ -877,7 +901,7 @@ a.brand-link:hover,
     border: 1px solid var(--border);
     border-left: 3px solid var(--primary);
     border-radius: 8px;
-    color: #475569;
+    color: var(--text-secondary);
     font-size: 0.875rem;
     line-height: 1.5;
 }
@@ -937,7 +961,7 @@ a.brand-link:hover,
     border-radius: 6px;
     background: #fff;
     font-size: 13px;
-    color: #334155;
+    color: var(--text-body);
 }
 
 .shift-stack textarea.input-note {
@@ -981,7 +1005,7 @@ a.brand-link:hover,
 .shift-note {
     font-size: 0.8rem;
     line-height: 1.35;
-    color: #475569;
+    color: var(--text-secondary);
     white-space: pre-wrap;
     word-break: break-word;
 }
@@ -1042,7 +1066,7 @@ a.brand-link:hover,
     margin: 0 0 0.75rem;
     font-size: 1rem;
     font-weight: 700;
-    color: #334155;
+    color: var(--text-body);
 }
 
 .summary-box span {
@@ -1133,7 +1157,7 @@ a.brand-link:hover,
     gap: 0.5rem;
     font-size: 0.9rem;
     font-weight: 600;
-    color: #334155;
+    color: var(--text-body);
 }
 
 .payroll-summary-scope select {
@@ -1163,7 +1187,7 @@ a.brand-link:hover,
 
 .summary-panel-hint {
     margin: 0.45rem 0 0;
-    color: #64748b;
+    color: var(--text-muted);
     font-size: 0.8rem;
     font-weight: 500;
 }
@@ -1191,7 +1215,7 @@ a.brand-link:hover,
 }
 
 .summary-panel.student-summary .summary-panel-title {
-    color: #475569;
+    color: var(--text-secondary);
 }
 
 .schedule-matrix .schedule-teacher-col {
@@ -1234,7 +1258,7 @@ a.brand-link:hover,
 
 .schedule-detail-meta {
     font-size: 0.9rem;
-    color: #475569;
+    color: var(--text-secondary);
 }
 
 .status-ok {
@@ -1276,7 +1300,7 @@ a.brand-link:hover,
 }
 
 .timesheet-edit-panel {
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--border-soft);
     border-radius: 8px;
     padding: 0.75rem 1rem;
     margin: 0 0 0.75rem;
@@ -1300,7 +1324,7 @@ a.brand-link:hover,
 }
 
 .attendance-edit-panel {
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--border-soft);
     border-radius: 8px;
     padding: 0.75rem 1rem;
     background: #fff;
@@ -1326,7 +1350,7 @@ a.brand-link:hover,
 
 .text-muted {
     font-size: 0.85rem;
-    color: #64748b;
+    color: var(--text-muted);
     margin: 0 0 1rem;
 }
 
@@ -1357,7 +1381,7 @@ a.brand-link:hover,
     justify-content: center;
     padding: 1rem;
     padding-bottom: calc(1rem + var(--safe-bottom));
-    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+    background: var(--login-bg);
 }
 
 .login-card {
@@ -1372,7 +1396,7 @@ a.brand-link:hover,
 .login-card h1 {
     text-align: center;
     margin-bottom: 1.5rem;
-    color: #1e293b;
+    color: var(--text);
     font-size: clamp(1.25rem, 5vw, 1.5rem);
 }
 
@@ -1392,7 +1416,7 @@ a.brand-link:hover,
     margin-bottom: 0;
     font-size: 0.9rem;
     font-weight: 500;
-    color: #334155;
+    color: var(--text-body);
     cursor: pointer;
     user-select: none;
 }
@@ -1463,14 +1487,14 @@ a.brand-link:hover,
 
 .report-stat-title {
     font-size: 0.85rem;
-    color: #475569;
+    color: var(--text-secondary);
     margin-bottom: 0.25rem;
 }
 
 .report-stat-value {
     font-size: clamp(1.05rem, 3vw, 1.35rem);
     font-weight: 700;
-    color: #0f172a;
+    color: var(--text-strong);
     line-height: 1.25;
     word-break: break-word;
 }
@@ -1521,7 +1545,7 @@ a.brand-link:hover,
 .chart-label {
     font-size: 0.7rem;
     margin-top: 4px;
-    color: #64748b;
+    color: var(--text-muted);
 }
 
 .report-section {
@@ -1549,7 +1573,7 @@ a.brand-link:hover,
 
 .report-section-period {
     font-weight: 600;
-    color: #475569;
+    color: var(--text-secondary);
     white-space: nowrap;
 }
 
@@ -1563,13 +1587,13 @@ a.brand-link:hover,
 .report-note {
     margin: 0.75rem 0 0;
     font-size: 0.85rem;
-    color: #64748b;
+    color: var(--text-muted);
 }
 
 .hw-month-summary {
     margin: 0.25rem 0 1rem;
     padding: 0.75rem 1rem;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--border-soft);
     border-radius: 8px;
     background: #f8fafc;
     font-size: 0.9rem;
@@ -1636,7 +1660,7 @@ a.brand-link:hover,
     gap: 1rem;
     margin-bottom: 0.5rem;
     font-size: 0.85rem;
-    color: #475569;
+    color: var(--text-secondary);
 }
 
 .chart-legend-item {
@@ -1711,7 +1735,7 @@ a.brand-link:hover,
     line-height: 1.25;
     border: none;
     background: transparent;
-    color: #64748b;
+    color: var(--text-muted);
     border-radius: 7px;
     padding: 0.55rem 1.1rem;
     min-height: 38px;
@@ -1723,7 +1747,7 @@ a.brand-link:hover,
 
 .preview-tab:hover:not(.active) {
     background: rgba(255, 255, 255, 0.55);
-    color: #334155;
+    color: var(--text-body);
 }
 
 .preview-tab:focus-visible {
@@ -1780,7 +1804,7 @@ a.brand-link:hover,
 .copyright {
     margin-top: 2rem;
     font-size: 0.8rem;
-    color: #94a3b8;
+    color: var(--text-faint);
     text-align: center;
 }
 
@@ -1812,7 +1836,7 @@ a.brand-link:hover,
 }
 
 .search-box input:focus {
-    outline: 2px solid rgba(26, 115, 232, 0.35);
+    outline: 2px solid var(--primary-ring);
     border-color: var(--primary);
 }
 
@@ -1836,7 +1860,7 @@ a.brand-link:hover,
 
 .detail-date-filter-label {
     font-size: 0.85rem;
-    color: #475569;
+    color: var(--text-secondary);
 }
 
 .detail-date-filter-actions {
@@ -1866,7 +1890,7 @@ a.brand-link:hover,
     flex-direction: column;
     gap: 0.25rem;
     font-size: 0.85rem;
-    color: #475569;
+    color: var(--text-secondary);
 }
 
 .detail-filter-row select,
@@ -1927,17 +1951,17 @@ a.brand-link:hover,
 
 .student-search-name {
     font-weight: 600;
-    color: #1e293b;
+    color: var(--text);
 }
 
 .student-search-meta {
     font-size: 0.85rem;
-    color: #64748b;
+    color: var(--text-muted);
 }
 
 .student-search-empty {
     padding: 0.75rem;
-    color: #64748b;
+    color: var(--text-muted);
     font-size: 0.9rem;
 }
 
@@ -1947,7 +1971,7 @@ a.brand-link:hover,
     gap: 0.75rem;
     align-items: center;
     font-size: 0.9rem;
-    color: #64748b;
+    color: var(--text-muted);
 }
 
 .list-meta select {
@@ -1983,14 +2007,14 @@ a.brand-link:hover,
 
 .pagination-info {
     font-size: 0.9rem;
-    color: #64748b;
+    color: var(--text-muted);
     margin: 0 0.5rem;
     white-space: nowrap;
 }
 
 .empty-row td {
     text-align: center;
-    color: #64748b;
+    color: var(--text-muted);
     padding: 1.5rem !important;
     cursor: default !important;
 }
@@ -2012,7 +2036,7 @@ a.brand-link:hover,
     margin: 0;
     font-size: 1rem;
     font-weight: 400;
-    color: #334155;
+    color: var(--text-body);
     letter-spacing: 0.01em;
 }
 
@@ -2093,7 +2117,7 @@ a.brand-link:hover,
         padding: 0 1rem;
         padding-top: env(safe-area-inset-top, 0px);
         background: var(--sidebar-bg);
-        color: #fff;
+        color: var(--sidebar-text-strong);
         box-shadow: 0 2px 8px rgba(0,0,0,0.15);
     }
 
@@ -2108,7 +2132,7 @@ a.brand-link:hover,
 
     .mobile-header-user {
         font-size: 0.8rem;
-        color: #94a3b8;
+        color: var(--sidebar-muted);
         max-width: 35%;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -2137,7 +2161,7 @@ a.brand-link:hover,
         display: block;
         width: 22px;
         height: 2px;
-        background: #fff;
+        background: var(--sidebar-text-strong);
         border-radius: 2px;
         position: relative;
     }
@@ -2334,7 +2358,7 @@ a.brand-link:hover,
 
 /* Close sidebar when nav link clicked — via :target is not needed; overlay label closes */
 .sidebar nav a:active {
-    background: #475569;
+    background: var(--sidebar-press);
 }
 
 /* ── Teacher profile ── */
