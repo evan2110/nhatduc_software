@@ -6,11 +6,11 @@
 @inject ThemeService Theme
 @using Microsoft.AspNetCore.WebUtilities
 
-<PageTitle>Đăng nhập - Nhat Duc Software</PageTitle>
+<PageTitle>Đăng nhập - Trung tâm ngoại ngữ Nhật Đức</PageTitle>
 
 <div class="login-page">
     <div class="login-card">
-        <h1>Nhat Duc Software</h1>
+        <h1>Trung tâm ngoại ngữ Nhật Đức</h1>
         @if (Theme.Current is { } theme)
         {
             <p class="login-greeting">@SeasonalThemes.Greeting(theme, VietnamDate.Today, false).Title</p>
